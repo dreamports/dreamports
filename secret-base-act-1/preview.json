@@ -3,8 +3,8 @@
   "title": "Sonic Advance Dreamport in C",
   "author": "NahuelGenchi",
   "repository": "dreamports/dreamports",
-  "branch": "feat/736-secret-base-act-1",
-  "commit": "e6c729dd973b4a6fef705b9ab3c69a69b172160c",
-  "made": "2026-11-10T16:43:58.784Z",
-  "about": "Secret Base Zone act 1 in C: its whole route, its spotlights and the inside of the base"
+  "branch": "feat/1884-secret-base-act-1",
+  "commit": "a4ce97be42d35be89bb014cbfcca1f4dba5d036e",
+  "made": "2026-11-28T20:36:41.782Z",
+  "about": "The first 20 of the 66 functions Secret Base Zone act 1 adds, written in C and proven against the original: its spotlights, its background outside, the security gate, the stretches that hide the player, and the objects' clean-up."
 }
