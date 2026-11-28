@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1902-neo-green-hill-act-1",
+  "commit": "d0e8be397149f29b0169684648f7ba1ffe4075cd",
+  "made": "2026-11-28T21:08:34.946Z",
+  "about": "Neo Green Hill Zone act 1 in C now plays its title card to the end, shows the HUD with its rings, score, time and lives, and lets Sonic run left and right. Ten more functions of the original are proven."
+}
