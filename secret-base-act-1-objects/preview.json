@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-act-1-objects",
+  "commit": "867aebd4f014fb26278c822fbd7ed62daf937be1",
+  "made": "2026-11-28T22:21:44.605Z",
+  "about": "Five more of the 66 functions Secret Base Zone act 1 adds, written in C and proven against the original: the lava's task and its creation, the track's creation, and the Tentou's creation and its shots."
+}
