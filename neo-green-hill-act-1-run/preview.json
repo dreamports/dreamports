@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1902-neo-green-hill-act-1-walls",
+  "commit": "c580d88158bd080ae680ab87009a5d7251f6b114",
+  "made": "2026-11-28T23:50:50.070Z",
+  "about": "Neo Green Hill Zone act 1 in C now plays past Sonic's first run and jump: the wall and ceiling sensors, the sprite's turn and stretch, the air dash, and the caught ring's sparkle and sound. A new recording, sonic-neo-green-hill-run, runs right through the first rings and matches all 2540 frames."
+}
