@@ -18,6 +18,9 @@
 // - `heard`: in play mode, what the last frame sounded like: an Int16Array of its samples, left and right, at the
 //   console's mix rate (65536 a second) and in its 10-bit units around the bias, or null for a game with no sound
 // - `video`: in play mode, the video hardware (video.js) that drew the last frame, which prove compares with the original's
+// - `drawList`: in play mode, on a console whose kit keeps one, the hash of what the last frame gave the console's graphics
+//   chip, which a game proven by draw lists is compared by (kit/c/game.js, docs/STANDARD.md), and `drawListBytes()` the
+//   whole list, as the tools write the original's (tools/lib/draw-lists.mjs), or null when it was too long to keep
 // - `neverInPlay`: in play mode, why no player could ever see the last frame, as a game's code says with its own words when
 //   a start point has left it somewhere it never is in real play, or null; prove fails on it (tools/README.md, Start points)
 // - `pictures()`: in play mode, what every screen of the page shows, when it has several players (watch(screen, input, slot)),
@@ -41,8 +44,9 @@ function createProof(mode) {
   const slots = [];   // each player's screen and input, when a page has several of them on one link (watch())
   // the game's sound, which fills two lists of samples at `rate` with what plays next, and what the last frame played
   let sound = null, rate = 0, played = 0, heard = null, frameTime = FRAME_CYCLES / CPU_HZ;
-  // what the frames wait for, such as the sound engine starting (wait())
-  let waiting = 0;
+  // what the frames wait for, such as the sound engine starting (wait()), and what the frame running now waits for to
+  // end, such as its disc's sectors (hold())
+  let waiting = 0, holding = null;
   const frames = [];
   let replays = [];   // in record mode, the frames a tool gave to run before the player's own (replay())
   const ready = new Promise(resolve => { started = resolve; });
@@ -100,14 +104,22 @@ function createProof(mode) {
       wanted = null;
       const done = drawn;
       drawn = null;
-      // once the loop that runs it has drawn it: a microtask runs when that loop's callback has returned. The sound
-      // the frame queued then plays for a frame's time
-      queueMicrotask(() => { heard = hear(); done(picture()); });
+      // once the loop that runs it has drawn it: a microtask runs when that loop's callback has returned, or once the
+      // frame has ended, when it was held up (hold()). The sound the frame queued then plays for a frame's time
+      holding = null;
+      queueMicrotask(() => {
+        const end = () => { heard = hear(); done(picture()); };
+        if (holding) holding.then(end, end);
+        else end();
+      });
       return 1;
     },
     /** In play mode, names what plays the game's sound: `play(left, right)` fills both with its next samples, at
      *  `sampleRate` (sound/audio.js), a frame lasting `seconds` on a console that isn't the Game Boy Advance. */
     listen(play, sampleRate, seconds = frameTime) { sound = play; rate = sampleRate; frameTime = seconds; },
+    /** In play mode, says the frame running now ends, and is drawn, once `promise` settles: a game that paused
+     *  partway through it, as one waiting for its disc's sectors does (kit/c/game.js). */
+    hold(promise) { holding = promise; },
     /** In play mode, holds the game's frames until `promise` settles, such as the sound engine starting. */
     wait(promise) {
       waiting++;

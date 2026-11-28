@@ -3,8 +3,8 @@
   "title": "Sonic Advance Dreamport in C",
   "author": "NahuelGenchi",
   "repository": "dreamports/dreamports",
-  "branch": "feat/733-course-select-in-c",
-  "commit": "07e9dd208c9377c8f97747a85bfb62352fcd4c74",
-  "made": "2026-11-08T00:52:47.747Z",
-  "about": "The course select, translated from the JavaScript version: the acts and zones lists, their slide in, scrolling and the Moon Zone's row. A starts the act, which isn't in C yet."
+  "branch": "feat/1882-course-select",
+  "commit": "eae6825e4331ae7a3776d9706c08352acd8775d7",
+  "made": "2026-11-28T19:10:56.406Z",
+  "about": "The course select is in C, every function the same bytes as the original's, and proven in both versions by a new recording that plays the character select in both."
 }

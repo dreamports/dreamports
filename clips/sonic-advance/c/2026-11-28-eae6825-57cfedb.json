@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "course-select-down-and-up",
+  "recordingFile": "games/sonic-advance/proof/recordings/course-select-down-and-up.json",
+  "recordingSha1": "9be2b0928e5b43561d59870fa212bd3358b872a6",
+  "commit": "eae6825e4331ae7a3776d9706c08352acd8775d7",
+  "base": "e52b78c6c4b78599bbe44b81694157007a0daddc",
+  "sideBySide": true,
+  "video": "57cfedb3f866852eb3fa63f2b5f33e07100d66c6",
+  "measures": {
+    "from": 3918,
+    "to": 4217,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 0,
+    "same": 234,
+    "changed": {
+      "frame": 3917,
+      "why": "where the original first runs code main's proof doesn't count, at 08061914"
+    },
+    "newFrames": 300,
+    "base": "e52b78c6c4b78599bbe44b81694157007a0daddc"
+  }
+}
