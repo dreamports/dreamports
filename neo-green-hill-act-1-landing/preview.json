@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1902-neo-green-hill-act-1-landing",
+  "commit": "9b114daeb97469890ba5dbee9b17e89060eb6b68",
+  "made": "2026-11-29T03:46:04.587Z",
+  "about": "Sonic's jump in Neo Green Hill Zone act 1 lands: the air collision, the landing and the turned floor sensors, with the stack the same as the original's"
+}
