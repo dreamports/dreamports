@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-act-1-more",
+  "commit": "a3f4133cae596650e541d17272196e5d6355f851",
+  "made": "2026-11-29T22:50:41.182Z",
+  "about": "Secret Base act 1's crane, pipes, hook rail, Mole, Fireball and Tentou now have their functions written in C, each proven against the original's bytes. 55 of the act's 66 functions are proven."
+}
