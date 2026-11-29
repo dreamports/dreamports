@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "fix/2114-bios-arctan2",
+  "commit": "30e9ca746cefec27a19b86605850e1533a105043",
+  "made": "2026-11-29T00:39:20.077Z",
+  "about": "The GBA kit's BIOS library gets ArcTan2, its stub proven by the same bytes, and Sonic Advance in C gives the kit's angle for it, so its air collision can call it."
+}
