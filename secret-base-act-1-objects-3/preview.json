@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-act-1-rides",
+  "commit": "8f6614b7653ee8e4dda30f414587f8936c6c68e5",
+  "made": "2026-11-30T04:12:41.041Z",
+  "about": "Secret Base act 1's track and Senbon now have their tasks in C, each proven against the original's bytes, with three functions its objects call. Its swing rope, pipe exit and two hook rail rides are written and not proven yet."
+}
