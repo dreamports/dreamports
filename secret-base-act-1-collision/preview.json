@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-act-1-collision",
+  "commit": "1d5fd8fb72ff5127c52869b21ddcd9ec34b478ff",
+  "made": "2026-11-30T05:27:49.878Z",
+  "about": "The three functions Secret Base act 1's enemies call when they meet a character are now in C, each proven against the original's bytes: the enemy attack, the projectile and the character hurt."
+}
