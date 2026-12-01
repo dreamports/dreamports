@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-tentou-pause-proof",
+  "commit": "b942ddf2e0143e0c343668e3df5e58f25e00a6cd",
+  "made": "2026-12-01T05:03:32.821Z",
+  "about": "The Tentou's pause at each end of its swing, where it looks for the player, is now proven by the same memory as the original. Secret Base Zone act 1 is at 59 of 66 functions proven."
+}
