@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-enemy-defeat",
+  "commit": "3eedb86a3ebb94348486cc0ba362b06d05527e12",
+  "made": "2026-12-01T03:12:26.868Z",
+  "about": "What a beaten enemy leaves in Sonic Advance is now in C and proven: its dust cloud, the animal it frees, its score and the points shown, with the rings a hurt player drops. Secret Base act 1's enemies call these, and they no longer stop there."
+}
