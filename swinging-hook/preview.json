@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-last-proofs",
+  "commit": "1e43016870bbfa1aa29b564fade9807ce0702169",
+  "made": "2026-12-01T20:29:08.031Z",
+  "about": "Secret Base's swinging hook now runs in C. It leaves the same memory as the original's over 260,000 calls on nine seeds, and isn't proven yet."
+}
