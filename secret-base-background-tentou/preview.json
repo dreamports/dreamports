@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1884-secret-base-proofs",
+  "commit": "eeebaa134f1ee15892cfa8aaec5ec5b5ba1bfdec",
+  "made": "2026-12-01T15:01:20.702Z",
+  "about": "Secret Base's background inside its walls and the Tentou's swing are now proven by the same memory as the original, and the swing rope's shifts give nothing from 32 on, as the processor's do."
+}
