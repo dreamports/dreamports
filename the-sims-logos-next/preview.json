@@ -1,0 +1,10 @@
+{
+  "game": "the-sims/c",
+  "title": "The Sims Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1825-logos-next",
+  "commit": "1caf2f831e7c39c9e86ca75f1e0f8b4b633a5d88",
+  "made": "2026-12-01T04:11:21.565Z",
+  "about": "The next 53 functions that switching on and the logos run, written in C and each proven against the original by the same memory. The part now has 109 of its 1,943 functions proven."
+}
