@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "fix/2188-registers-at-their-address",
+  "commit": "c6c18429bcbb47e860d5a60cc3c8bd85a9aad6cd",
+  "made": "2026-12-02T20:42:10.071Z",
+  "about": "The hardware's registers where the console has them, with no frame changed"
+}
