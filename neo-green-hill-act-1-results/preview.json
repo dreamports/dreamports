@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1902-neo-green-hill-buzzer-kiki",
+  "commit": "eb6beb0dc7eeaf4a0fa4d12fe6e7a4d3e5664a5c",
+  "made": "2026-12-04T21:35:17.948Z",
+  "about": "Neo Green Hill Zone act 1's results screen, its save and the move on to act 2 now run in C, and act 2 starts and plays the same until frame 4513. Act 1's recording matches to frame 7351, where the save's timing still differs."
+}
