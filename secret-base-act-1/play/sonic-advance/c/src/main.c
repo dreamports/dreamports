@@ -30,6 +30,12 @@
 #include "spotlight.h"
 #include "sprite.h"
 #include "task.h"
+#include "stage_player_extras.h"
+#include "stage_goal.h"
+#include "spring.h"
+#include "platforms.h"
+#include "bouncers.h"
+#include "secret_base.h"
 // the shared sound engine the game takes from the kit (kit/gba/c/lib/m4a/, proof/libraries.json)
 #include "m4a_internal.h"
 
@@ -49,6 +55,7 @@ unsigned int _call_via_sl(void), _call_via_fp(void), _call_via_ip(void), _call_v
 int __divsi3(int numerator, int denominator);
 void __div0(void);
 int Div(int num, int denom), Mod(int num, int denom);
+unsigned short ArcTan2(int x, int y);
 // and the cartridge's own start, in ARM code, which does nothing here (crt0.c)
 void CartridgeStart(void), CartridgeInit(void), IntrMainArm(void);
 // and the C library's, whose twins are the console's build's alone (kit/gba/c/lib/newlib/): here the kit's own
@@ -145,10 +152,51 @@ void sa2__sub_802486C(struct StagePlayer *p, struct PlayerSpriteInfo *psi);
 void sa2__sub_8024B10(struct StagePlayer *p, struct PlayerSpriteInfo *psi);
 void sa2__sub_8024F74(struct StagePlayer *p, struct PlayerSpriteInfo *psi);
 struct Task *PlayerCreateSpindashDust(void);
+void Task_SpindashDust(void);
+void Task_SpindashDustRevved(void);
+void TaskDestructor_SpindashDust(struct Task *t);
+struct Task *PlayerCreateEffect(s16 x, s16 y, u8 flags, s8 playerId, void (*main)(void),
+                                void (*destructor)(struct Task *));
+void Task_PlayerEffect(void);
+void TaskDestructor_PlayerEffect(struct Task *t);
+struct Task *PlayerCreateInstaShield(struct StagePlayer *p);
+void PlayerSonicAirAction(struct StagePlayer *p);
 void PlayerUpdateAirInput(struct StagePlayer *p);
 void PlayerUpdateAirTimer(struct StagePlayer *p);
 void CreateStageHud(void);
 void LoadStageHudGfx(void);
+void Task_StageHudMain(void);
+void StageHudDrawTimer(u32 courseTime);
+void StageHudDrawCounters(void);
+void UiDrawTextFade(const char *text, struct GameOverB *box);
+void TaskDestructor_StageIntroPart(struct Task *t);
+void TaskDestructor_StageIntroMain(struct Task *t);
+void PlayerMoveLeft(struct StagePlayer *p);
+void PlayerMoveRight(struct StagePlayer *p);
+s32 GetTileWidthAndRotation(s32 x, s32 y, u32 layerAndFlags, u8 *outRotation);
+s32 PlayerCastWallSensor(u8 angle, struct StagePlayer *p);
+void TransformSprite(struct Sprite *s, struct PlayerSpriteInfo *transform);
+s32 PlayerCastCeilingSensor(u8 angle, struct StagePlayer *p);
+s32 PlayerSensorPairDown(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairLeft(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairUp(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairRight(struct StagePlayer *p, u8 *rot, s32 *out);
+void PlayerAirSpecialAction(struct StagePlayer *p);
+void Task_CollectRingEffect(void);
+s32 animCmd_PlaySoundEffect(void *cursor, struct Sprite *s);
+s32 PlayerDoubleTapDirection(s32 frames);
+void PlayerAirGravity(struct StagePlayer *p);
+void PlayerAirControl(struct StagePlayer *p);
+void PlayerApplyGravity(struct StagePlayer *p);
+void PlayerUpdateAirRotation(struct StagePlayer *p);
+void PlayerAirCollision(struct StagePlayer *p);
+void PlayerAirCollideDown(struct StagePlayer *p);
+void PlayerAirCollideUp(struct StagePlayer *p);
+void PlayerAirCollideLeft(struct StagePlayer *p);
+void PlayerAirCollideRight(struct StagePlayer *p);
+void PlayerLand(struct StagePlayer *p);
+s32 PlayerSensorPairUpTurned(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairDownTurned(struct StagePlayer *p, u8 *rot, s32 *out);
 void CreateCollectRingEffect(s16 x, s16 y);
 s32 sa2__sub_801F100(s32 y, s32 x, s32 layer, s32 step, s32 (*func)(s32, s32, s32));
 s32 sa2__sub_801EC3C(s32 y, s32 x, s32 layer);
@@ -156,6 +204,8 @@ s32 sub_803FC64(s32 x, s32 y, s32 layer);
 struct Box;
 u32 Coll_Player_Gate(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p, u32 hit);
 bool32 sub_800CBBC(struct Sprite *s, s32 x, s32 y, struct Box *player, u32 unused, struct StagePlayer *p, u32 *result);
+bool32 sub_800C934(struct Sprite *s, s32 x, s32 y, struct Box *player, u32 stoodOn, struct StagePlayer *p, u32 *result);
+u32 sub_80096B0(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
 void sub_8074CE8(struct Task *t);
 void sub_8087678(struct Task *t);
 void sub_8088368(struct Task *t);
@@ -167,6 +217,86 @@ void Task_SecurityGate2(void);
 void TaskDestructor_SecurityGateMain(struct Task *t);
 void Task_Toggle_PlayerVisibility(void);
 void CreateEntity_Toggle_PlayerVisibility(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_Lava(void);
+void CreateEntity_Lava(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_Track(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_Track(void);
+void CreateEntity_Tentou(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_TentouMain(void);
+void Task_807473C(void);
+void sub_8074928(void);
+u32 Coll_Player_Enemy_Attack(struct Sprite *s, s16 x, s16 y);
+void CreateDustCloud(s16 x, s16 y);
+void CreateTrappedAnimal(s16 x, s16 y);
+void CreateEnemyDefeatScoreAndManageLives(s16 x, s16 y);
+void *CreateRoomEvent(void);
+void CreateTentouProjectiles(s16 screenX, s16 screenY);
+void sub_8074C50(void);
+void CreateEntity_CraneClaw(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_CraneClawMain(void);
+void Task_CraneClaw2(void);
+void Task_CraneClaw3(void);
+void Task_CraneClaw4(void);
+void Task_CraneClaw5(void);
+void Task_CraneClaw6(void);
+void CreateEntity_Mole(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_GamiGami(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_ItemBox(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_ItemBoxMain(void);
+void TaskDestructor_ItemBox(struct Task *t);
+u32 Coll_Player_Itembox(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
+void CreateEntity_Spikes_Up(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_Spikes_Up(void);
+struct Spikes;
+bool32 SpikesHurtFromAbove(struct Sprite *s, struct MapEntity *me, struct Spikes *spikes, struct StagePlayer *p);
+bool32 SpikesHurtFromBelow(struct Sprite *s, struct MapEntity *me, struct Spikes *spikes, struct StagePlayer *p);
+void Task_GamiGami(void);
+void Task_GamiGamiThrow(void);
+void CreateGamiGamiShots(s16 worldX, s16 worldY);
+void Task_GamiGamiShot(void);
+s32 EntitySensorCast(s32 pos, s32 other, s32 layer, s32 step, u8 *outRotation,
+                     s32 (*func)(s32 pos, s32 other, u32 layer, u8 *outRotation));
+void Task_Mole(void);
+void Task_Mole_8071640(void);
+void Task_Fireball(void);
+void Task_FireballUpdateRise(void);
+void CreateEntity_Fireball(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_HookRail(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_HookRail_Type1(void);
+void Task_HookRail_Type0(void);
+void Task_HookRail_Shared0(void);
+void Task_HookRail_Shared1(void);
+void CreateEntity_PipeEntrance(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_PipeEntrance(void);
+void Task_8095D28(void);
+void Task_8095E90(void);
+void CreateEntity_PipeExit(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_809656C(void);
+void Task_8096724(void);
+void Task_PipeExit(void);
+void Task_SwingRope(void);
+void Task_SwingingHook(void);
+void Task_HookRail_Type1_2(void);
+void Task_HookRail_Type0_2(void);
+void CreateEntity_SwingingHook(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_SwingRope(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void CreateEntity_Senbon(struct MapEntity *me, u16 regionX, u16 regionY, u8 id);
+void Task_SenbonInit(void);
+void Task_8070CB4(void);
+u32 Coll_Player_Entity_Intersection(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
+void Player_TransitionCancelFlyingAndBoost(struct StagePlayer *p);
+struct CollisionBox;
+u32 Coll_Player_Entity_RectIntersection(struct Sprite *s, s16 sx, s16 sy, struct StagePlayer *p,
+                                        struct CollisionBox *box);
+u32 Coll_DamagePlayer(struct StagePlayer *p);
+void InitScatteringRings(s32 x, s32 y, s32 rings);
+void TaskDestructor_EntityShared(struct Task *t);
+void CreateDefeatScore(s16 x, s16 y);
+struct AnimalInit;
+void CreateAnimalHopping(struct AnimalInit *init);
+void CreateAnimalFlying(struct AnimalInit *init);
+void CreateAnimalJumping(struct AnimalInit *init);
+u32 Coll_Player_Projectile(struct Sprite *s, s16 x, s16 y);
 void sub_808B230(struct Task *t);
 void sub_8096104(struct Task *t);
 void sub_8096890(struct Task *t);

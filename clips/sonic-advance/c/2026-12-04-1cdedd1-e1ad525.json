@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "secret-base-act-1",
+  "recordingFile": "games/sonic-advance/proof/recordings/secret-base-act-1.json",
+  "recordingSha1": "82b403a87090b999803341209cdd0b38c414021c",
+  "commit": "1cdedd1f5caf4f3efe588887982780928a6fd394",
+  "base": "3f3b58b78eca44b76032e41f7f722b0effe659a1",
+  "sideBySide": true,
+  "video": "e1ad5256c4e96ffe364ea92734eda6dac8c5c808",
+  "measures": {
+    "from": 2070,
+    "to": 2369,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 0,
+    "same": 0,
+    "changed": {
+      "frame": 2130,
+      "why": "where Secret Base Zone act 1 starts, a part main didn't prove"
+    },
+    "newFrames": 240,
+    "base": "3f3b58b78eca44b76032e41f7f722b0effe659a1"
+  }
+}
