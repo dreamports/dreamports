@@ -1,5 +1,6 @@
 // Stage setup, main stage loop, music manager, water init, and input history in C.
 #include "stage_init.h"
+#include "time.h"
 
 void m4aSongNumStop(u16 n);
 
@@ -10,7 +11,7 @@ struct Task *CreateStageUI(void);
 void StageSetupMultiplayerRings(void);
 void CreateStageRingsManager(void);
 void CreateEntitiesManager(void);
-u32 CheckEmeraldFlag(void);
+bool32 CreateSpotlightsManager(void);
 void StageInitCollectRings(void);
 void StageInitMultiplayerA(void);
 void StageInitMultiplayerB(void);
@@ -358,6 +359,32 @@ void Task_GameStageMain(void) {
   }
 }
 
+// the modes that keep the difficulty they were started with, and the demo's flag
+#define GAME_MODE_TIME_ATTACK 1
+#define GAME_MODE_RACE 2
+#define GAME_MODE_MULTI_PLAYER 3
+#define STAGE_FLAG_DEMO_RUNNING 0x40
+
+void m4aMPlayAllStop(void);
+
+/** TaskDestructor_GameStage, 0x0803DC50: the stage's own task gone: after Time Attack, a race, a multiplayer game or
+ *  a demo, the save's difficulty goes back to the one the game was set to, none is kept, and the music stops. */
+void TaskDestructor_GameStage(struct Task *t) {
+  TIME(0x0803DC50, 0x0803DC5E, (u8)(gGameMode - 1) <= 2 ? 0x0803DC6D : 0x0803DC61, IW);
+  if ((u8)(gGameMode - 1) > 2) {
+    TIME(0x0803DC60, 0x0803DC6A, (gStageFlags & STAGE_FLAG_DEMO_RUNNING) ? 0x0803DC6D : 0x0803DC75, IW);
+  }
+  if ((gGameMode == GAME_MODE_TIME_ATTACK || gGameMode == GAME_MODE_RACE || gGameMode == GAME_MODE_MULTI_PLAYER)
+      || (gStageFlags & STAGE_FLAG_DEMO_RUNNING)) {
+    gLoadedSaveGame.difficultyLevel = gUnknown_03005080;
+    TIME(0x0803DC6C, 0x0803DC72, 0x0803DC75, IW, IW);
+  }
+  gGameStageTask = NULL;
+  TIME(0x0803DC74, 0x0803DC7C, 0x08097919, IW);
+  m4aMPlayAllStop();
+  TIME(0x0803DC7E, 0x0803DC80, BACK);
+}
+
 /** StageInit, 0x0803CF68: creates stage tasks, initializes players, camera, entities, rings, water, and multiplayer slots. */
 void StageInit(void) {
   struct Task *uiTask;
@@ -412,7 +439,7 @@ void StageInit(void) {
 
   if (gGameMode != 6) {
     CALL(gUnknown_084A6A18[gCurrentLevel])();
-    if (gCurrentLevel == 2 && CheckEmeraldFlag() != 0) {
+    if (gCurrentLevel == 2 && CreateSpotlightsManager() != 0) {
       ((u8 *)TASK_DATA(uiTask))[0x27] = 1;
     }
   } else {
@@ -466,4 +493,26 @@ void StageInit(void) {
       gMultiplayerRanks[i] |= 0xFF;
     }
   }
+}
+
+/** PlayerDoubleTapDirection, 0x0804D02C: whether left or right, pressed now, was also pressed more than four frames
+ *  back within the last `frames`, with no other direction held between: -1 for left, 1 for right, else 0. */
+s32 PlayerDoubleTapDirection(s32 frames) {
+  u16 *pressed = gUnknown_03006170;
+  u16 *held = gUnknown_030060F0;
+  u16 now = pressed[0] & 0x30;
+  s32 i;
+
+  if (now == 0x20) {
+    for (i = 0; i < frames; i++) {
+      if (held[i] & 0xD0) break;
+      if (i > 3 && (u16)(pressed[i + 1] & 0x20) != 0) return -1;
+    }
+  } else if (now == 0x10) {
+    for (i = 0; i < frames; i++) {
+      if (held[i] & 0xE0) break;
+      if (i > 3 && (u16)(pressed[i + 1] & 0x10) != 0) return 1;
+    }
+  }
+  return 0;
 }

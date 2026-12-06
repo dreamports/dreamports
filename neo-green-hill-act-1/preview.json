@@ -3,8 +3,8 @@
   "title": "Sonic Advance Dreamport in C",
   "author": "NahuelGenchi",
   "repository": "dreamports/dreamports",
-  "branch": "feat/1902-neo-green-hill-act-1",
-  "commit": "d0e8be397149f29b0169684648f7ba1ffe4075cd",
-  "made": "2026-11-28T21:08:34.946Z",
-  "about": "Neo Green Hill Zone act 1 in C now plays its title card to the end, shows the HUD with its rings, score, time and lives, and lets Sonic run left and right. Ten more functions of the original are proven."
+  "branch": "feat/1902-neo-green-hill-buzzer-kiki",
+  "commit": "46a31a54517127c1cc2cab03fab88fef98c5fffe",
+  "made": "2026-12-06T09:59:52.756Z",
+  "about": "Finishes Neo Green Hill Zone act 1 in C: all 203 functions proven and every frame of the act matches the original."
 }

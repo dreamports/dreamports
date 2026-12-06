@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "neo-green-hill-act-2",
+  "recordingFile": "games/sonic-advance/proof/recordings/neo-green-hill-act-2.json",
+  "recordingSha1": "3449a1d89ee962ad5850f1138bb9a047b75a54d4",
+  "commit": "46a31a54517127c1cc2cab03fab88fef98c5fffe",
+  "base": "93fd4f2fa2dbc1f266ce627f2b508133bd2c9ed1",
+  "sideBySide": true,
+  "video": "2ff7349f44aa73069dee3d7043957ce0d01a48a9",
+  "measures": {
+    "from": 4073,
+    "to": 4372,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 2,
+    "same": 55,
+    "changed": {
+      "frame": 4133,
+      "why": "the first that differed on main and matches now"
+    },
+    "newFrames": 240,
+    "base": "93fd4f2fa2dbc1f266ce627f2b508133bd2c9ed1"
+  }
+}

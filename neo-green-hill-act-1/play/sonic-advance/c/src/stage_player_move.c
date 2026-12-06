@@ -5,9 +5,14 @@ void m4aSongNumStop(u16 n);
 
 extern const s16 gSineTable[];
 
+typedef s32 (*SensorFunc)(s32 pos, s32 other, u32 layer, u8 *outRotation);
+s32 PlayerSensorCast(s32 pos, s32 other, s32 layer, s32 step, u8 *outRotation, SensorFunc func);
+s32 GetTileWidthAndRotation(s32 x, s32 y, u32 layerAndFlags, u8 *outRotation);
+s32 PlayerSensorPairDown(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairLeft(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairUp(struct StagePlayer *p, u8 *rot, s32 *out);
+s32 PlayerSensorPairRight(struct StagePlayer *p, u8 *rot, s32 *out);
 s32 PlayerCastCeilingSensor(u8 angle, struct StagePlayer *p);
-void PlayerLookUp(struct StagePlayer *p);
-void PlayerCrouchOrRoll(struct StagePlayer *p);
 void CreateWaterSplash(s32 x, s32 y);
 void CreateDrowningCountdown(struct StagePlayer *p, s32 num);
 void CreateAirBubble(s32 x, s32 y, s32 a, s32 b);
@@ -87,6 +92,83 @@ s32 PlayerCheckCrouchOrRoll(struct StagePlayer *p) {
   }
 
   return 1;
+}
+
+/** PlayerLookUp, 0x0804471C: the first player looking up: once its wait has run out, the camera rises by 2 a frame
+ *  until it shows 72 pixels more above, or below with the stage upside down; while it waits, the camera goes back by 2
+ *  a frame. */
+void PlayerLookUp(struct StagePlayer *p) {
+  struct StageCamera *cam = &gStageCamera;
+
+  if (p->unk15 == 0 || --p->unk15 == 0) {
+    if (p->playerId == 0) {
+      if (!(gStageFlags & 0x80)) {
+        if (cam->unk22 + cam->unkE > -72) {
+          cam->unk22 -= 2;
+        }
+      } else {
+        if (cam->unk22 + cam->unkE < 72) {
+          cam->unk22 += 2;
+        }
+      }
+    }
+  } else if (p->playerId == 0) {
+    if (cam->unk22 > 0) {
+      cam->unk22 -= 2;
+    } else if (cam->unk22 < 0) {
+      cam->unk22 += 2;
+    }
+  }
+}
+
+/** PlayerCrouchOrRoll, 0x080447A4: down held on the ground. Standing still, the player crouches, and once the first
+ *  player's wait has run out the camera lowers by 2 a frame until it shows 60 pixels more below, or above with the stage
+ *  upside down; while it waits, the camera goes back by 2 a frame. Moving, anyone but Amy curls into a roll with its
+ *  sound, at a roll's height, and for the first player the wait starts again at 120 frames and the camera goes back by 2. */
+void PlayerCrouchOrRoll(struct StagePlayer *p) {
+  struct StageCamera *cam = &gStageCamera;
+
+  p->unk40 = 2;
+
+  if (p->speedGroundX == 0) {
+    if (p->unk15 == 0 || --p->unk15 == 0) {
+      if (p->playerId == 0) {
+        if (!(gStageFlags & 0x80)) {
+          if (cam->unk22 + cam->unkE < 60) {
+            cam->unk22 += 2;
+          }
+        } else {
+          if (cam->unk22 + cam->unkE > -60) {
+            cam->unk22 -= 2;
+          }
+        }
+      }
+    } else if (p->playerId == 0) {
+      if (cam->unk22 > 0) {
+        cam->unk22 -= 2;
+      } else if (cam->unk22 < 0) {
+        cam->unk22 += 2;
+      }
+    }
+  } else if (p->character != 3) {
+    m4aSongNumStart(109);
+    p->moveState |= 4;
+    PlayerSetHeight(p, 9);
+    p->unkE = 6;
+    p->unkF = 9;
+    p->unk40 = 5;
+
+    if (p->playerId == 0) {
+      p->unk15 = 120;
+      if (p->playerId == 0) {
+        if (cam->unk22 > 0) {
+          cam->unk22 -= 2;
+        } else if (cam->unk22 < 0) {
+          cam->unk22 += 2;
+        }
+      }
+    }
+  }
 }
 
 /** PlayerLookUpDown, 0x0804489C: handles standing look-up, crouching, and vertical camera shift return. */
@@ -259,4 +341,317 @@ void PlayerWaterUpdate(struct StagePlayer *p) {
   if ((s8)p->unk5C != 0) {
     p->unk5C--;
   }
+}
+
+
+/** PlayerSensorPairDown, 0x08046EAC: how far the ground is under the player's two feet, the nearer of the two, which
+ *  way it turns there and the farther in `out`; going up, the platforms one passes through are left out. */
+s32 PlayerSensorPairDown(struct StagePlayer *p, u8 *rot, s32 *out) {
+  u8 rotLocal;
+  s32 outLocal;
+  u8 firstRot, secondRot;
+  s32 pos, other;
+  s32 pos2, other2;
+  u32 layer;
+  s32 first, second;
+  s32 result;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  pos = (p->y >> 8) + p->unkF;
+  other = (p->x >> 8) - (2 + p->unkE);
+  layer = p->unk27;
+  if (p->speedAirY < 0) layer |= 0x80;
+  first = PlayerSensorCast(pos, other, layer, 8, &firstRot, CODE(GetTileHeightAndRotation));
+  pos2 = (p->y >> 8) + p->unkF;
+  other2 = (p->x >> 8) + (2 + p->unkE);
+  layer = p->unk27;
+  if (p->speedAirY < 0) layer |= 0x80;
+  second = PlayerSensorCast(pos2, other2, layer, 8, &secondRot, CODE(GetTileHeightAndRotation));
+  if (first < second) {
+    result = first;
+    *rot = firstRot;
+    *out = second;
+  } else {
+    result = second;
+    *rot = secondRot;
+    *out = first;
+  }
+  return result;
+}
+
+/** PlayerSensorPairLeft, 0x08042590: how far a wall is to the player's left at its head and its feet, the nearer of
+ *  the two, which way it turns there and the farther in `out`; rising fast, the platforms one passes through count. */
+s32 PlayerSensorPairLeft(struct StagePlayer *p, u8 *rot, s32 *out) {
+  u8 rotLocal;
+  s32 outLocal;
+  u8 firstRot, secondRot;
+  s32 pos, other;
+  s32 pos2, other2;
+  u32 layer;
+  s32 first, second;
+  s32 result;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  pos = (p->x >> 8) - (2 + p->unkE);
+  other = (p->y >> 8) - p->unkF;
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  first = PlayerSensorCast(pos, other, layer, -8, &firstRot, CODE(GetTileWidthAndRotation));
+  pos2 = (p->x >> 8) - (2 + p->unkE);
+  other2 = (p->y >> 8) + p->unkF;
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  second = PlayerSensorCast(pos2, other2, layer, -8, &secondRot, CODE(GetTileWidthAndRotation));
+  if (first < second) {
+    result = first;
+    *rot = firstRot;
+    *out = second;
+  } else {
+    result = second;
+    *rot = secondRot;
+    *out = first;
+  }
+  return result;
+}
+
+/** PlayerSensorPairUp, 0x0804273C: how far the ceiling is over the player's two sides, the nearer of the two, which
+ *  way it turns there and the farther in `out`; rising fast, the platforms one passes through count. */
+s32 PlayerSensorPairUp(struct StagePlayer *p, u8 *rot, s32 *out) {
+  u8 rotLocal;
+  s32 outLocal;
+  u8 firstRot, secondRot;
+  s32 pos, other;
+  s32 pos2, other2;
+  u32 layer;
+  s32 first, second;
+  s32 result;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  pos = (p->y >> 8) - p->unkF;
+  other = (p->x >> 8) - (2 + p->unkE);
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  first = PlayerSensorCast(pos, other, layer, -8, &firstRot, CODE(GetTileHeightAndRotation));
+  pos2 = (p->y >> 8) - p->unkF;
+  other2 = (p->x >> 8) + (2 + p->unkE);
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  second = PlayerSensorCast(pos2, other2, layer, -8, &secondRot, CODE(GetTileHeightAndRotation));
+  if (first < second) {
+    result = first;
+    *rot = firstRot;
+    *out = second;
+  } else {
+    result = second;
+    *rot = secondRot;
+    *out = first;
+  }
+  return result;
+}
+
+/** PlayerSensorPairRight, 0x08042668: how far a wall is to the player's right at its head and its feet, the nearer
+ *  of the two, which way it turns there and the farther in `out`; rising fast, the platforms one passes through count. */
+s32 PlayerSensorPairRight(struct StagePlayer *p, u8 *rot, s32 *out) {
+  u8 rotLocal;
+  s32 outLocal;
+  u8 firstRot, secondRot;
+  s32 pos, other;
+  s32 pos2, other2;
+  u32 layer;
+  s32 first, second;
+  s32 result;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  pos = (p->x >> 8) + (2 + p->unkE);
+  other = (p->y >> 8) - p->unkF;
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  first = PlayerSensorCast(pos, other, layer, 8, &firstRot, CODE(GetTileWidthAndRotation));
+  pos2 = (p->x >> 8) + (2 + p->unkE);
+  other2 = (p->y >> 8) + p->unkF;
+  layer = p->unk27;
+  if (p->speedAirY < 0x300) layer |= 0x80;
+  second = PlayerSensorCast(pos2, other2, layer, 8, &secondRot, CODE(GetTileWidthAndRotation));
+  if (first < second) {
+    result = first;
+    *rot = firstRot;
+    *out = second;
+  } else {
+    result = second;
+    *rot = secondRot;
+    *out = first;
+  }
+  return result;
+}
+
+/** PlayerCastCeilingSensor, 0x08043AA4: how far the ceiling is from the player in the direction given, rounded to
+ *  its quarter of a turn, through the pair of sensors that faces that way. */
+s32 PlayerCastCeilingSensor(u8 angle, struct StagePlayer *p) {
+  u8 rot[4];
+  s32 outs[4];
+  s32 result = 0;
+  s32 quarter, side;
+#ifdef MATCHING
+  // the original's compiler kept what the sensor found in r3
+  register s32 found asm("r3");
+#else
+  s32 found;
+#endif
+
+  p->unk19 = angle;
+  p->unk18 = angle;
+
+  quarter = (angle + 0x20) & 0xC0;
+#ifdef MATCHING
+  // and shifted the quarter as a signed number
+  asm("asr %0, %1, #6" : "=r"(side) : "r"(quarter));
+#else
+  side = quarter >> 6;
+#endif
+
+  switch (side) {
+    case 0: {
+      u8 *at = rot;
+      u8 turn;
+      found = PlayerSensorPairDown(p, at, &outs[0]);
+      turn = *at;
+      // the way the ceiling turns there, which nothing after reads
+      if (rot[0] & 1) {
+        *at = result;
+      } else if (gStageFlags & 0x80) {
+        s32 upside = -0x80 - turn;
+        *at = upside;
+      }
+      result = found;
+    } break;
+    case 1: {
+      u8 *at = rot;
+      u8 turn;
+      found = PlayerSensorPairLeft(p, at, &outs[1]);
+      turn = *at;
+      // the way the ceiling turns there, which nothing after reads
+      if (turn & 1) {
+        *at = result;
+      } else if (gStageFlags & 0x80) {
+        s32 upside = -0x80 - turn;
+        *at = upside;
+      }
+      result = found;
+    } break;
+    case 2: {
+      u8 *at = rot;
+      u8 turn;
+      found = PlayerSensorPairUp(p, at, &outs[2]);
+      turn = *at;
+      // the way the ceiling turns there, which nothing after reads
+      if (turn & 1) {
+        *at = result;
+      } else if (gStageFlags & 0x80) {
+        s32 upside = -0x80 - turn;
+        *at = upside;
+      }
+      result = found;
+    } break;
+    case 3: {
+      u8 *at = rot;
+      u8 turn;
+      found = PlayerSensorPairRight(p, at, &outs[3]);
+      turn = *at;
+      // the way the ceiling turns there, which nothing after reads
+      if (turn & 1) {
+        *at = result;
+      } else if (gStageFlags & 0x80) {
+        s32 upside = -0x80 - turn;
+        *at = upside;
+      }
+      result = found;
+    } break;
+  }
+
+  return result;
+}
+
+void PlayerUpdateAirInput(struct StagePlayer *p);
+
+/** PlayerSensorPairUpTurned, 0x08046DB4: the ceiling over the player as PlayerSensorPairUp finds it, with the way it
+ *  turns put right: none on a flat tile, and turned over when the stage is upside down. */
+s32 PlayerSensorPairUpTurned(struct StagePlayer *p, u8 *rot, s32 *out) {
+  s32 result;
+  u8 rotLocal;
+  s32 outLocal;
+  s32 turn;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  result = PlayerSensorPairUp(p, rot, out);
+  turn = *rot;
+  if (turn & 1) {
+    *rot = 0;
+  } else if (gStageFlags & 0x80) {
+    s32 upside = -0x80;
+    upside -= turn;
+    *rot = upside;
+  }
+  return result;
+}
+
+/** PlayerSensorPairDownTurned, 0x08046E00: the ground under the player as PlayerSensorPairDown finds it, with the way
+ *  it turns put right: none on a flat tile, and turned over when the stage is upside down. */
+s32 PlayerSensorPairDownTurned(struct StagePlayer *p, u8 *rot, s32 *out) {
+  s32 result;
+  u8 rotLocal;
+  s32 outLocal;
+  s32 turn;
+
+  if (rot == NULL) rot = &rotLocal;
+  if (out == NULL) out = &outLocal;
+
+  result = PlayerSensorPairDown(p, rot, out);
+  turn = *rot;
+  if (turn & 1) {
+    *rot = 0;
+  } else if (gStageFlags & 0x80) {
+    s32 upside = -0x80;
+    upside -= turn;
+    *rot = upside;
+  }
+  return result;
+}
+
+/** PlayerLand, 0x08042814: the player touches the ground: its standing pose and height unless it's on a spring's
+ *  run, out of its roll, and the jump's, the air dash's and the characters' own air moves over. */
+void PlayerLand(struct StagePlayer *p) {
+  if (!(p->moveState & 0x200)) {
+    if (!(p->moveState & 0x800000)) p->unk40 = 4;
+    if (p->moveState & 4) {
+      p->moveState &= ~4;
+      PlayerSetHeight(p, 14);
+    }
+    p->unkE = 6;
+    p->unkF = 14;
+  }
+
+  p->moveState &= ~0x20;
+  p->moveState &= ~0x100;
+  p->moveState &= ~0x400;
+  p->unk3D = 0;
+  p->unk3E = 0;
+  p->unk3F = 0;
+  p->moveState &= ~0x8000;
+
+  if (p->character == 1) m4aSongNumStop(120);
+  if (p->character == 3) p->moveState &= ~0x6000000;
+
+  p->unk58 = 0;
+  PlayerUpdateAirInput(p);
+  p->moveState &= ~0x12;
 }

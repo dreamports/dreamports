@@ -28,14 +28,38 @@ export async function openGame(url, bytes, { save = null, query = globalThis.loc
   const kept = save ? cartridgeSave(save, proof ? proofStorage() : undefined) : null;
   let memory = null;
   const imports = {
-    // a function of the original a game made a function at a time calls and has no C for yet: the game stops there
-    env: new Proxy({}, { get: (_, name) => () => { throw new Error(`The game called ${String(name)}, which has no code in it yet.`); } }),
+    // a function of the original a game made a function at a time calls and has no C for yet: the game stops there,
+    // naming it, or naming its address when it was called through one kept in memory (kit_no_twin, lib/c.mjs)
+    env: new Proxy({}, {
+      get: (_, name) => (name === 'kit_no_twin'
+        ? address => { throw new Error(`The game called 0x${(address >>> 0).toString(16).toUpperCase().padStart(8, '0')}, which has no code in it yet.`); }
+        : () => { throw new Error(`The game called ${String(name)}, which has no code in it yet.`); }),
+    }),
     dreamports: {
       save_read(at, size) {
         const saved = kept?.read();
         if (saved) new Uint8Array(memory.buffer, at, size).set(saved.subarray(0, size));
       },
       save_write(at, size) { kept?.write(new Uint8Array(memory.buffer, at, size).slice()); },
+      unlock(at, size) {
+        if (proof || !size || size > 64) return;
+        const id = new TextDecoder().decode(new Uint8Array(memory.buffer, at, size));
+        if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return;
+        const game = /^\/play\/([a-z0-9-]+)\//.exec(globalThis.location?.pathname ?? '')?.[1] ?? null;
+        if (game) {
+          const key = game === 'sonic-advance' ? 'onsoku.achievements' : `${game}.achievements`;
+          try {
+            const raw = localStorage.getItem(key);
+            const keptMap = raw ? JSON.parse(raw) : {};
+            const map = keptMap && typeof keptMap === 'object' && !Array.isArray(keptMap) ? keptMap : {};
+            if (!Number.isFinite(map[id])) {
+              map[id] = Date.now();
+              localStorage.setItem(key, JSON.stringify(map));
+            }
+          } catch {}
+        }
+        try { globalThis.dreamports?.unlock?.(id); } catch {}
+      },
     },
   };
   const response = await fetch(url);

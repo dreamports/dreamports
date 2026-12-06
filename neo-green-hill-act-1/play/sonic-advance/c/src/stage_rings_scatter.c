@@ -1,8 +1,10 @@
 // The rings a hit scatters, in normal gravity: their flight, their bounces, catching them again and drawing them, in C.
 #include "stage_init.h"
+#include "time.h"
 
 int Div(int num, int denom);
 int Mod(int num, int denom);
+extern const s16 gSineTable[1280];
 struct OamData *OamMalloc(u8 order);
 extern struct OamData *iwram_end;
 void CreateCollectRingEffect(s16 x, s16 y);
@@ -80,7 +82,9 @@ void PlayerCollisionHelperB(void) {
   s32 i;
   struct StageCamera *camera = &gStageCamera;
 
+  TIME(0x08041154, 0x0804118E, 0x080034CD, IW, IW, IW, IW);
   UpdateSpriteAnimation(s);
+  TIME(0x08041190, 0x08041192, 0x08041195);
 
   for (i = 47; i >= 0; ring++, i--) {
     s32 ringX, ringY, floorX, screenX, screenY;
@@ -88,6 +92,11 @@ void PlayerCollisionHelperB(void) {
     struct Hitbox *hb;
 
     if (ring->timer == 0) {
+      TIME(0x08041194, 0x0804119A, 0x0804158D, IW);
+      TIME(0x0804158C, 0x08041596, i > 0 ? 0x08041599 : 0x0804159B);
+#ifndef MATCHING
+      if (i > 0) TIME(0x08041598, 0x08041598, 0x08041195);
+#endif
       continue;
     }
 
@@ -179,6 +188,7 @@ void PlayerCollisionHelperB(void) {
 
     ring->timer--;
   }
+  TIME(0x0804159A, 0x080415A8, BACK);
 }
 
 /** sa2__sub_801F100, 0x080401E8: how far a point is from the ground the tile under it has, by its height there as
@@ -307,5 +317,109 @@ void CreateCollectRingEffect(s16 x, s16 y) {
       m4aMPlayPanpotControl(&gUnknown_02002580, 0xFFFF, 64);
     }
     gUnknown_03004FFC++;
+  }
+}
+
+/** Task_CollectRingEffect, 0x0801E56C: a caught ring's sparkle, drawn where it was in the level until its animation
+ *  is over, when it frees its place among the eight and goes. */
+void Task_CollectRingEffect(void) {
+  struct CollectRingEffect *re = TASK_DATA(gCurTask);
+  struct Sprite *s = &re->s;
+  u16 x = s->x;
+  u16 y = s->y;
+
+  s->x = x - gStageCamera.x;
+  s->y = s->y - gStageCamera.y;
+
+  if (UpdateSpriteAnimation(s) == 0) {
+    DisplaySprite(s);
+    gUnknown_03004FFC--;
+    TaskDestroy(gCurTask);
+  }
+
+  DisplaySprite(s);
+  s->x = x;
+  s->y = y;
+}
+
+// the most rings a hit scatters, and the most in a multiplayer game
+#define MAX_SCATTERED_RINGS 48
+#define MAX_SCATTERED_RINGS_MULTIPLAYER 32
+#define SE_RINGS_LOST 118
+// how long a scattered ring lasts, in frames
+#define SCATTERED_RING_FRAMES 0x100
+// the angle the first ring leaves at, of 1024 to the turn in its low byte, with how slow its ring is above it
+#define FIRST_RING_ANGLE 0x488
+
+/** InitScatteringRings, 0x08040ADC: the rings a hurt player drops, from a place, each in a free ring of the scattered
+ *  rings' task: 48 at most, 32 in a multiplayer game, leaving in pairs to either side, each pair at a wider angle and
+ *  each ring of rings slower than the last. */
+void InitScatteringRings(s32 x, s32 y, s32 rings) {
+  struct RingsScatterTask *rs = TASK_DATA(gRingsScatterTask);
+  struct ScatterRing *ring = &rs->rings[0];
+  struct StagePlayer *p = &gStagePlayer;
+  s32 velY;
+  s32 velX;
+  s32 angle;
+  s32 i;
+  s32 made;
+
+  velX = 0;
+  velY = 0;
+
+  if (rings == 0) {
+    return;
+  }
+
+  if (rings > MAX_SCATTERED_RINGS) {
+    rings = MAX_SCATTERED_RINGS;
+  }
+
+  if (gGameMode > 1 && rings > MAX_SCATTERED_RINGS_MULTIPLAYER) {
+    rings = MAX_SCATTERED_RINGS_MULTIPLAYER;
+  }
+
+  m4aSongNumStart(SE_RINGS_LOST);
+
+  angle = FIRST_RING_ANGLE;
+  i = 0;
+  made = 0;
+  for (; i < MAX_SCATTERED_RINGS; ring++, i++) {
+    if (ring->timer != 0) {
+      continue;
+    }
+
+    ring->timer = SCATTERED_RING_FRAMES;
+    ring->layer = p->unk27;
+    ring->x = x << 8;
+    ring->y = y << 8;
+
+    if (angle >= 0) {
+      s32 slower = angle >> 8;
+      s32 turn = (angle & 0xFF) * 4;
+
+      slower = slower > 5 ? -slower + 9 : slower;
+
+      velX = gSineTable[turn] >> slower;
+      velY = gSineTable[turn + 256] >> slower;
+      velX -= velX >> 2;
+      velY -= velY >> 2;
+
+      angle += 16;
+      angle |= 0x80;
+    }
+
+    ring->velX = velX;
+    ring->velY = velY;
+    if (gStageFlags & 0x80) {
+      ring->velY = -velY;
+    }
+
+    angle = -angle;
+    velX = -velX;
+
+    if (++made >= rings) {
+      break;
+    }
   }
 }
