@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1883-neo-green-hill-act-2",
+  "commit": "9826eac154aa56a8aba104ba9eeecb87b0155a32",
+  "made": "2026-12-06T23:25:52.950Z",
+  "about": "The first twelve functions of Neo Green Hill Zone's boss, the Egg Hammer Tank, are now in C: Eggman's visit before the fight, the arm's segments and the hammer being made, and their clean-up. Each comes out as the original's exact bytes."
+}
