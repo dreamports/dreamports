@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "sonic-secret-base-act-2",
+  "recordingFile": "games/sonic-advance/proof/recordings/sonic-secret-base-act-2.json",
+  "recordingSha1": "af7ea621eae44a1de92755761fc66d3a1b78a9ff",
+  "commit": "a9a74998ee90a1d3f1e6792a674845d2fefc2bba",
+  "base": "d68f6231ff2f0c577be5c611b61a73f7c7296a8a",
+  "sideBySide": true,
+  "video": "4af8c42d6903912c654291366fc29d1eff67cabd",
+  "measures": {
+    "from": 10656,
+    "to": 10955,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 0,
+    "same": 0,
+    "changed": {
+      "frame": 10491,
+      "why": "the first that differed on main and matches now"
+    },
+    "newFrames": 300,
+    "base": "d68f6231ff2f0c577be5c611b61a73f7c7296a8a"
+  }
+}

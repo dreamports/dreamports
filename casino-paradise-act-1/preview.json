@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1886-casino-paradise-act-1",
+  "commit": "a9a74998ee90a1d3f1e6792a674845d2fefc2bba",
+  "made": "2026-12-08T23:58:07.635Z",
+  "about": "Casino Paradise Zone act 1 now plays in C, matching the original on every frame of the act, picture, sound and memory. 91 of its 96 functions are proven, and the console's clock now tells the game when the screen is between lines."
+}

@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "sonic-casino-paradise",
+  "recordingFile": "games/sonic-advance/proof/recordings/sonic-casino-paradise.json",
+  "recordingSha1": "8f5c27495d58da47ae566644f41b9a608c662766",
+  "commit": "a9a74998ee90a1d3f1e6792a674845d2fefc2bba",
+  "base": "d68f6231ff2f0c577be5c611b61a73f7c7296a8a",
+  "sideBySide": true,
+  "video": "81616bc3c33e7ba2f2b62de59681c5973c4212f2",
+  "measures": {
+    "from": 3450,
+    "to": 3749,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 0,
+    "same": 0,
+    "changed": {
+      "frame": 2145,
+      "why": "where Casino Paradise Zone act 1 starts, a part main didn't prove"
+    },
+    "newFrames": 300,
+    "base": "d68f6231ff2f0c577be5c611b61a73f7c7296a8a"
+  }
+}
