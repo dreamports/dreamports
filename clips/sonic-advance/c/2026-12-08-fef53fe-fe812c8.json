@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "sonic-secret-base-act-2",
+  "recordingFile": "games/sonic-advance/proof/recordings/sonic-secret-base-act-2.json",
+  "recordingSha1": "af7ea621eae44a1de92755761fc66d3a1b78a9ff",
+  "commit": "fef53fec3a84cee423fc013ec82a903f721655b4",
+  "base": "175bd4262ef56ee260ca94a82966df2d3d8d4c08",
+  "sideBySide": true,
+  "video": "fe812c8827f5a097bca5a98a37995adec95fe9e9",
+  "measures": {
+    "from": 2062,
+    "to": 2361,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 2,
+    "same": 54,
+    "changed": {
+      "frame": 2122,
+      "why": "where the original first runs code main's proof doesn't count, at 0803DD88"
+    },
+    "newFrames": 240,
+    "base": "175bd4262ef56ee260ca94a82966df2d3d8d4c08"
+  }
+}

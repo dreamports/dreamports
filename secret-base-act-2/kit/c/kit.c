@@ -27,7 +27,18 @@ void *kit_alloc(size_t size) {
   heap_top = end;
   return __builtin_memset((void *)at, 0, size);
 }
+// the stretch is above everything given out so far, and what's given out after it comes from above it: the addresses
+// in between are never touched, so the browser gives them no memory of its own
+void kit_memory_keep(uintptr_t from, uintptr_t to) {
+  if (!heap_top) heap_top = (uintptr_t)&__heap_base;
+  if (from >= to || from < heap_top) kit_trap();
+  size_t have = __builtin_wasm_memory_size(0) * 65536;
+  if (to > have && __builtin_wasm_memory_grow(0, (to - have + 65535) / 65536) == (size_t)-1) kit_trap();
+  heap_top = to;
+  __builtin_memset((void *)from, 0, to - from);
+}
 #else
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 static void kit_trap(void) { abort(); }
@@ -35,6 +46,13 @@ void *kit_alloc(size_t size) {
   void *at = calloc(1, size ? size : 1);
   if (!at) kit_trap();
   return at;
+}
+// a computer's program doesn't choose its addresses
+void kit_memory_keep(uintptr_t from, uintptr_t to) {
+  (void)from;
+  (void)to;
+  fputs("A game that keeps its console's memory at the console's addresses runs as WebAssembly only.\n", stderr);
+  kit_trap();
 }
 #endif
 
@@ -58,12 +76,21 @@ uint8_t *kit_save(uint32_t size) {
   if (!save_bytes) {
     save_bytes = kit_alloc(size);
     save_size = size;
+    // a cartridge's unwritten flash, EEPROM or SRAM holds 0xFF, as a player's first visit does
+    __builtin_memset(save_bytes, 0xFF, size);
     host_save_read(save_bytes, size);
   }
   return save_bytes;
 }
 void kit_save_write(void) {
   if (save_bytes) host_save_write(save_bytes, save_size);
+}
+void kit_unlock(const char *id) {
+  if (!id || !id[0]) return;
+  uint32_t size = 0;
+  while (size <= 64u && id[size]) size++;
+  if (size == 0u || size > 64u) return;
+  host_unlock(id, size);
 }
 
 // the picture, made again only when it needs more room than it has
@@ -214,6 +241,15 @@ EXPORT("dp_start_point") char *dp_start_point(uint32_t size) {
   start_size = size;
   start_words_ready = 0;
   return start_text;
+}
+// where the touched screen is touched, as the page says before each frame (game.js)
+static int touch_x, touch_y, touch_down;
+EXPORT("dp_touch") void dp_touch(int x, int y, int down) { touch_x = x; touch_y = y; touch_down = down; }
+int kit_touch(int *x, int *y) {
+  if (!touch_down) return 0;
+  *x = touch_x;
+  *y = touch_y;
+  return 1;
 }
 /** The picture's size as the game last gave it to kit_screen, for the page to show it at that size. */
 EXPORT("dp_width") int dp_width(void) { return screen_width; }

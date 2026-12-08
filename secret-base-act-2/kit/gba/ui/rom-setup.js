@@ -1,7 +1,8 @@
 // The game page's start: a row for each ROM the game reads, the one it runs on and any its optional extras take
 // from, with the switches for those extras under it. A ROM is chosen on its row or dropped on it, or dropped
 // anywhere on the page, where it goes to the row of the game its header names. Each is read as soon as it is
-// chosen, and kept in this browser if the player wants, so Play starts the game straight away.
+// chosen, and kept in this browser if the player wants, so Play starts the game straight away. Opened by Play in the
+// launcher (host.js), with every ROM it needs kept, the game starts by itself and this screen never shows.
 // It is drawn like the dreamports.net launcher the game is opened from, light or dark as the launcher is. While the
 // game runs, its rows are lent to the settings' Your ROMs (sheet.js), where they work the same.
 
@@ -9,8 +10,10 @@ import { bindController } from './setup-controller.js';
 import { acceptRoms } from './rom-types.js';
 import { darkDevice, pickedTheme, isDark } from './theme.js';
 import { leave, setHome } from './leave.js';
+import { opening as openedByPlay, shown } from './host.js';
 
 const GBA_BYTES = 32 * 1024 * 1024;   // the largest Game Boy Advance cartridge
+const KEPT_DISC = 256 * 1024 * 1024;  // the largest disc kept in the browser between visits
 
 // pixel art on the grid of the page's font, Monocraft: a unit is one of its pixels, 2 px at its 18 px size
 const pixels = (name, width, height, path) =>
@@ -36,10 +39,12 @@ const drawn = () => new Promise(resolve => { requestAnimationFrame(() => setTime
  * Renders the screen into `host`, under the game's name, `brand`, with its way back to `home`, the game's own page
  * on dreamports.net, where it goes when the player didn't come from its menu. The ROMs are kept in `roms`
  * (rom/store.js). Each of `slots` is { key, store, title, required, accept, claims(buffer), read(buffer, progress),
- * unload(), extras, console, maxBytes }: `store` is its key in `roms`; `claims` says whether a file's header names
- * this game; `console` is the one the ROM is for and `maxBytes` the largest it can be (a Game Boy Advance one, 32
- * MB, unless they say otherwise); `read` reads the ROM and resolves to a line about it (its region), or throws
- * with a message for the player, keeping the ROM it had; `unload` lets go of that one; `extras` (none by default)
+ * unload(), extras, console, maxBytes, pieces }: `store` is its key in `roms`; `claims` says whether a file's header
+ * names this game; `console` is the one the ROM is for and `maxBytes` the largest it can be (a Game Boy Advance one, 32
+ * MB, unless they say otherwise); `read` reads the ROM and resolves to a line about it (its region), or to { about,
+ * later }, a line now and a promise of a better one, or throws with a message for the player, keeping the ROM it had;
+ * with `pieces`, for a disc, `read(file, progress, { others })` gets the File itself and the files chosen with it, and
+ * reads it a few sectors at a time (kit/copy/page.js), and only a small one in one file is kept; `unload` lets go of that one; `extras` (none by default)
  * are its options, each { label, hint, keys, key, get(), set(on), auto }, where `hint` says what it does, `keys`
  * (if any) the keys that use it, shown only to a keyboard, `key` is the key that switches it in the game and
  * `auto` turns it on when the ROM is chosen. `onPlay()` starts the game once every required ROM is read, and
@@ -60,8 +65,8 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
         <div class="setup-page">
           <header class="setup-head">
             <p class="setup-brand">${brandTag(escape(brand))}</p>
-            <h1>${heading}</h1>
-            <p class="setup-intro">${intro}</p>
+            <h1>${escape(heading)}</h1>
+            <p class="setup-intro">${escape(intro)}</p>
           </header>
           <ul class="roms" aria-label="Your ROMs">${slots.map(row).join('')}</ul>
           <div class="setup-play">
@@ -78,27 +83,29 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
     </div>`;
 
   function row(s) {
-    const id = `rom-${s.key}`;
+    const key = escape(s.key);
+    const title = escape(s.title);
+    const id = `rom-${key}`;
     return `
-      <li class="rom" data-slot="${s.key}" data-state="empty">
+      <li class="rom" data-slot="${key}" data-state="empty">
         <div class="rom-main">
           <span class="rom-mark">${ICONS.reading}${ICONS.ready}</span>
           <div class="rom-text">
-            <h2 id="${id}-title">${s.title}</h2>
+            <h2 id="${id}-title">${title}</h2>
             <p class="rom-detail" id="${id}-detail"></p>
           </div>
           <button type="button" class="rom-add${s.required ? ' needed' : ''}" data-file aria-describedby="${id}-title ${id}-detail">${ICONS.add}<span>Add</span></button>
           <div class="rom-actions">
             <button type="button" class="rom-change" data-file aria-describedby="${id}-title">Change</button>
-            <button type="button" class="rom-remove" aria-label="Remove ${s.title}" title="Remove">×</button>
+            <button type="button" class="rom-remove" aria-label="Remove ${title}" title="Remove">×</button>
           </div>
-          <span class="rom-bar" role="progressbar" aria-label="Reading ${s.title}"><span></span></span>
+          <span class="rom-bar" role="progressbar" aria-label="Reading ${title}"><span></span></span>
         </div>
         <p class="rom-status" role="status" aria-live="polite"></p>
         ${s.extras.length ? `<ul class="rom-extras">${s.extras.map((e, i) => `
           <li><label class="switch">
-            <span class="switch-text"><span class="switch-label">${e.label}</span><span class="switch-hint">${e.hint}${e.keys ? `<span class="switch-keys">, ${e.keys}</span>` : ''}</span></span>
-            <kbd title="${e.key} switches it in the game">${e.key}</kbd>
+            <span class="switch-text"><span class="switch-label">${escape(e.label)}</span><span class="switch-hint">${escape(e.hint)}${e.keys ? `<span class="switch-keys">, ${escape(e.keys)}</span>` : ''}</span></span>
+            <kbd title="${escape(e.key)} switches it in the game">${escape(e.key)}</kbd>
             <input type="checkbox" role="switch" data-extra="${i}">
             <span class="switch-track" aria-hidden="true"><span></span></span>
           </label></li>`).join('')}</ul>` : ''}
@@ -112,7 +119,7 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
   let lent = null;   // where the rows are lent: { list, foot, note, drop } in the settings, or null
   const remember = $('.remember input'), forget = $('.forget');
   const rows = Object.fromEntries(slots.map(s => {
-    const el = host.querySelector(`.rom[data-slot="${s.key}"]`);
+    const el = host.querySelector(`.rom[data-slot="${CSS.escape(s.key)}"]`);
     const q = sel => el.querySelector(sel);
     acceptRoms(q('input[type=file]'), s.accept);
     return [s.key, {
@@ -181,22 +188,33 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
   }
 
   // reads `buffer` into the row's game, resolving to null or what's wrong with it; `store` keeps it in this
-  // browser, `auto` turns its extras on. A ROM it can't read leaves the one it had.
-  async function load(c, buffer, name, { store = false, auto = false, saved = false } = {}) {
+  // browser, `auto` turns its extras on. A ROM it can't read leaves the one it had. A disc is given as its File, never
+  // read whole (`pieces`), with the other files chosen with it, and a large one isn't kept: it would fill the browser's storage.
+  async function load(c, buffer, name, { store = false, auto = false, saved = false, others = [] } = {}) {
     const token = ++c.token, had = c.el.dataset.state === 'ready';
     say(c, '');
     c.detail.textContent = 'Reading…';
     setState(c, 'reading');
     await drawn();
     try {
-      const detail = await c.slot.read(buffer, async text => {
+      const read = await c.slot.read(buffer, async text => {
         if (token === c.token) c.detail.textContent = text;
         await drawn();
-      });
+      }, { others });
       if (token !== c.token) return null;
+      // a line now, and a better one later, as a disc's version takes seconds to tell
+      const { about: detail, later = null } = typeof read === 'object' && read ? read : { about: read };
+      later?.then(text => {
+        if (token !== c.token || !text) return;
+        c.about = text;
+        if (c.el.dataset.state === 'ready') c.detail.textContent = text;
+      }, () => {});
       c.text.title = name;
       c.about = detail;
-      c.saved = saved || (store && await roms.remember(name, buffer, c.slot.store));
+      // a small disc in one file is kept as a ROM is, as the File it is; a large one would fill the device's storage
+      const keeps = !c.slot.pieces || (buffer.size <= KEPT_DISC && !/\.cue$/i.test(name));
+      c.saved = saved || (store && keeps && await roms.remember(name, buffer, c.slot.store));
+      if (store && !keeps) say(c, 'A disc this large stays where it is on your device, so add it again next time.');
       if (auto) c.slot.extras.forEach(e => { if (e.auto) e.set(true); });
       setState(c, 'ready');
       return null;
@@ -211,10 +229,16 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
 
   // a chosen or dropped file: to the row of the game its header names, else to `target` (whose check then says
   // what's wrong with it). Resolves to { key, error }: the game it went to and, when it couldn't be read, why.
-  async function addFile(file, target, auto, alone) {
+  async function addFile(file, target, auto, alone, others) {
     const into = target && rows[target];
     const fail = error => { if (into) say(into, error, 'error'); else showNote(error); return { key: null, error }; };
     if (file.size > maxBytes) return fail(`${file.name} is too large to be a ${either(consoles)} ROM.`);
+    // a disc is read a few sectors at a time, from the File itself, so it goes to the row that reads discs
+    const disc = into?.slot.pieces ? into : Object.values(rows).find(c => c.slot.pieces);
+    if (disc) {
+      const error = await load(disc, file, file.name, { store: remember.checked, auto, others });
+      return { key: disc.slot.key, error };
+    }
     const buffer = await file.arrayBuffer();
     const c = Object.values(rows).find(c => c.slot.claims(buffer)) ?? into;
     if (!c) return fail(`${file.name} isn't ${either(slots.map(s => s.title))}.`);
@@ -235,7 +259,11 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
    */
   async function add(files, target = null, { auto = true } = {}) {
     const results = [];
-    for (const file of files) results.push(await addFile(file, target, auto, files.length === 1));
+    // a disc's .cue comes with the tracks it names, which are read through it, not added on their own
+    const cues = slots.some(s => s.pieces) ? files.filter(f => /\.cue$/i.test(f.name)) : [];
+    const tracks = cues.length ? files.filter(f => !cues.includes(f) && /\.(bin|img|wav)$/i.test(f.name)) : [];
+    const own = files.filter(f => !tracks.includes(f));
+    for (const file of own) results.push(await addFile(file, target, auto, own.length === 1, files));
     return results;
   }
 
@@ -308,6 +336,12 @@ export function createRomSetup(host, { brand, home, roms, heading, intro, slots,
     $('.setup').dataset.restored = 'true';
     if (!play.disabled) play.focus({ preventScroll: true });
   });
+  // Play was pressed in the launcher already: with nothing to ask for, the game starts, once the page that set this
+  // screen up has seen what was kept. Either way the launcher is told when there's something to show.
+  restored.catch(() => {}).then(drawn).then(() => {
+    if (openedByPlay() && !play.disabled) onPlay();
+    return drawn();
+  }).then(shown);
 
   return {
     add, restored,

@@ -15,7 +15,9 @@ import { padsHeld, rightStick, toward, REPEAT_AFTER, REPEAT_EVERY } from './pad-
 import { isDark } from './theme.js';
 import { keyHtml } from './keys.js';
 import { leave } from './leave.js';
+import { hosted } from './host.js';
 
+const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const RISE = 'cubic-bezier(.2, .9, .25, 1)', GROW = 'cubic-bezier(.65, 0, .2, 1)';
 const STEP = 80;          // px a box scrolls each press of an arrow or the d-pad
@@ -50,10 +52,11 @@ export function createSheet(stage, wrap, { onOpen = () => {}, onClose = () => {}
     if (!el) {
       el = document.createElement('section');
       el.className = 'view';
+      const safeName = escape(name);
       el.innerHTML = `
         <header class="sheet-head">
           <button type="button" class="sheet-back" data-back aria-label="Back to the settings" title="Back to the settings">${BACK}</button>
-          <div class="sheet-title"><h2 id="sheet-${name}-title">${title}</h2></div>
+          <div class="sheet-title"><h2 id="sheet-${safeName}-title">${escape(title)}</h2></div>
           <span class="sheet-note"></span>
           <span class="sheet-paused">${PAUSED}Paused</span>
           <button type="button" class="sheet-close" data-close aria-label="Close" title="Close">×</button>
@@ -76,7 +79,7 @@ export function createSheet(stage, wrap, { onOpen = () => {}, onClose = () => {}
     const pad = connectedPads().length > 0;
     v.foot.dataset.input = pad ? 'pad' : 'keys';
     v.foot.innerHTML = (pad ? PAD : KEYS).filter(([, , only]) => !only || (only === 'tabs' ? v.tabs : v.name !== 'settings'))
-      .map(([keys, what]) => `<span>${keys.split(' ').map(k => keyHtml(k, pad)).join('')}${what}</span>`).join('');
+      .map(([keys, what]) => `<span>${keys.split(' ').map(k => keyHtml(k, pad)).join('')}${escape(what)}</span>`).join('');
   }
 
   function show(v) {
@@ -221,10 +224,12 @@ export function createSheet(stage, wrap, { onOpen = () => {}, onClose = () => {}
   }
   /**
    * Leaves the game: the launcher's page colour comes up over everything, with the game still waiting behind it, and
-   * only then the page goes, so the launcher opens from that same colour.
+   * only then the page goes, so the launcher opens from that same colour. The launcher that opened the game inside its
+   * own page fades to black itself (host.js).
    */
   function quit() {
     if (!isOpen || cover) return;
+    if (hosted) { leave(); return; }
     cover = document.createElement('div');
     cover.className = 'sheet-cover';
     wrap.append(cover);
