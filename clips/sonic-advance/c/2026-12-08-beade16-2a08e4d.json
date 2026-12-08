@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "neo-green-hill-act-2",
+  "recordingFile": "games/sonic-advance/proof/recordings/neo-green-hill-act-2.json",
+  "recordingSha1": "3449a1d89ee962ad5850f1138bb9a047b75a54d4",
+  "commit": "beade16f3153394441717cfd444fef692f7ed3b5",
+  "base": "dde6bc64e3ea9920c7f75479df58f1ed3bc5d5b4",
+  "sideBySide": true,
+  "video": "2a08e4d25821154003a7acaf772802fdd13a1f3b",
+  "measures": {
+    "from": 12500,
+    "to": 12799,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 28,
+    "same": 26,
+    "changed": {
+      "frame": 4230,
+      "why": "where Neo Green Hill Zone act 2 starts, a part main didn't prove"
+    },
+    "newFrames": 300,
+    "base": "dde6bc64e3ea9920c7f75479df58f1ed3bc5d5b4"
+  }
+}

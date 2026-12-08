@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1883-neo-green-hill-act-2-rest",
+  "commit": "beade16f3153394441717cfd444fef692f7ed3b5",
+  "made": "2026-12-08T06:13:18.971Z",
+  "about": "Neo Green Hill Zone act 2 now plays in C from start to finish, the same as the original on every frame, with the Egg Hammer Tank's fight, the swinging rope and hook, the water bridge and every function of the act proven."
+}
