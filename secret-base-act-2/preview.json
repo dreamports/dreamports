@@ -4,7 +4,7 @@
   "author": "NahuelGenchi",
   "repository": "dreamports/dreamports",
   "branch": "feat/1885-secret-base-act-2",
-  "commit": "fef53fec3a84cee423fc013ec82a903f721655b4",
-  "made": "2026-12-08T18:01:00.245Z",
+  "commit": "51cad66e56d3695e4ccf553a9f964e51698eb7f7",
+  "made": "2026-12-08T18:03:49.392Z",
   "about": "Secret Base Zone act 2 now runs in C, with its objects, its enemies and the Egg Press, every frame of the act the same as the original's and every function proven."
 }
