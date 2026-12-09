@@ -1,119 +1,151 @@
-// Secret Base's fireballs (enemy kind 7). Translated from the JavaScript version's engine/fireball.js (the original's
-// enemies/fireball.c; CreateFireballSparks from its asm, which the decompilation matches but for its registers). The enemy
-// is a spawner with nothing drawn that, on every frame of the stage clock that is a multiple of 240, throws a fireball up
-// from 24 px below it at 6 px a frame, slowing by a quarter of a pixel a frame. At the top it bursts into two sparks that
-// fly off either way and fall, and it shrinks as it falls back, until it is gone at 2 px a frame. The fireball and the
-// sparks can't be destroyed; touching them hurts Sonic. The spawner goes when its point leaves the display's range.
-//
-// The original's quirks, kept: a fireball that leaves the range lets its entity spawn again even while its spawner is still
-// there, so a second spawner can join the first, but one that goes out at the bottom of its fall doesn't. The fireball keeps
-// its place and speed, and the sparks theirs (with x times 4), in 16 bits, so a spark past x 8191 wraps.
+// The Fireball: a place in the stage that sends a ball of fire up every four seconds, which rises, slows, and bursts
+// into sparks at the top.
+#include "core.h"
+#include "stage_objects.h"
+#include "task.h"
 
-#include "enemies.h"
+s32 Mod(s32 num, s32 denom);
+u32 Coll_Player_Entity_Intersection(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
+u32 Coll_DamagePlayer(struct StagePlayer *p);
+void TaskDestructor_EntityShared(struct Task *t);
 
-enum {
-  RATE = 240,                                      // FIREBALL_SPAWN_RATE, TIME(0, 4)
-  ANIM_FIREBALL = 413, VARIANT_RISE = 0, VARIANT_FALL = 1, ORDER_FIREBALL = 18,
-  ANIM_SPARK = 414, ORDER_SPARK = 9, VRAM_FIREBALL_SPARK = 0x2580,   // VRAM_RESERVED_EN_FIREBALL_SPARK
-  BELOW = 24, THROW = -6 * 256, GRAVITY = 64, GONE = 2 * 256,
-  SPARK_UP = 16, SPARK_DX = 6, SPARK_THROW = -2 * 256, SPARK_GRAVITY = 40,
+// the stage's clock, in frames
+#define gStageTime gUnknown_03005120
+
+// its sprite and the tiles it takes
+#define ANIM_FIREBALL 413
+#define TILES_FIREBALL 8
+// the sprite drawn mirrored
+#define FIREBALL_X_FLIP 0x400
+// how often one comes up, in frames
+#define FIREBALL_SPAWN_RATE (4 * 60)
+#define MOVESTATE_DEAD 0x80
+
+/** The place's task: its entity, a count added to the stage's clock, its entity's `x` to put back, and its region. */
+struct FireballSpawner {
+  /* 0x00 */ struct MapEntity *me;
+  /* 0x04 */ s16 unk4;
+  /* 0x06 */ u8 meX;
+  /* 0x08 */ u16 regionX;
+  /* 0x0A */ u16 regionY;
 };
 
-typedef struct { Object o; Slot *home; int16_t v, x, y; int y0, rising; } Flame;
-typedef struct { Object o; int16_t x4, dx, y, vy; } Spark;
+/** A ball of fire's task: its entity and sprite, how fast it rises, in 256ths of a pixel, where it is in the stage,
+ *  and how high it started. */
+struct Fireball {
+  /* 0x00 */ struct SpriteBase base;
+  /* 0x0C */ struct Sprite s;
+  /* 0x3C */ s16 qSpeedY;
+  /* 0x3E */ s16 worldX;
+  /* 0x40 */ s16 worldY;
+  /* 0x44 */ s32 startY;
+};
 
-// Task_FireballSpark: it goes on through Sonic
-static int spark_run(ActTask *t) {
-  Spark *sp = (Spark *)t->data;
-  Sprite *s = &sp->o.sprite;
-  sp->x4 = (int16_t)(sp->x4 + sp->dx);
-  int w = sp->x4;
-  if (w < 0) w += 3;
-  int x = (int16_t)(w >> 2);
-  sp->vy = (int16_t)(sp->vy + SPARK_GRAVITY);
-  sp->y = (int16_t)(sp->y + enemy_i(sp->vy));
-  enemy_projectile(s, x, sp->y);
-  int16_t sx = (int16_t)(x - cam_x()), sy = (int16_t)(sp->y - cam_y());
-  if ((uint16_t)(sx + 20) > DISPLAY_WIDTH + 36 || sy + 20 < 0 || sy > DISPLAY_HEIGHT + 80) return 0;
-  sprite_step(s);
-  object_draw(s, x, sp->y);
-  return 1;
-}
+void Task_Fireball(void);
+void Task_FireballUpdateRise(void);
+void Task_FireballExtinguish(void);
+void CreateFireballSparks(s16 screenX, s16 screenY);
 
-// CreateFireballSparks: the first flies right, the second left, from (x, y), sharing their tiles at a fixed place
-static void sparks(int16_t x, int16_t y) {
-  for (int i = 0; i < 2; i++) {
-    Spark *sp = OBJECT_NEW(Spark);
-    if (!sp) return;
-    sp->x4 = (int16_t)(x * 4);
-    sp->dx = (int16_t)(i ? -SPARK_DX : SPARK_DX);
-    sp->vy = SPARK_THROW;
-    sp->y = y;
-    object_sprite_at(&sp->o.sprite, OBJ_VRAM + VRAM_FIREBALL_SPARK, ANIM_SPARK, 0, ORDER_SPARK, ENEMY_PRIORITY, 0, 0);
-    sprite_step(&sp->o.sprite);
-    object_task(&sp->o, spark_run, ENEMY_SHOT_PRIORITY);
+/** Task_Fireball, 0x08070B9C: the place sending a ball of fire up from 24 pixels under it, at 6 pixels a frame, each
+ *  time the stage's clock reaches four seconds more, and going when it's far off. */
+void Task_Fireball(void) {
+  struct FireballSpawner *spawner = TASK_DATA(gCurTask);
+  struct MapEntity *me = spawner->me;
+  s16 worldX, worldY;
+
+  worldX = TO_WORLD_POS(spawner->meX, spawner->regionX);
+  worldY = TO_WORLD_POS(me->y, spawner->regionY);
+
+  if (IS_OUT_OF_DISPLAY_RANGE(worldX, worldY)) {
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, spawner->meX);
+    TaskDestroy(gCurTask);
+    return;
+  }
+
+  if (Mod(gStageTime + spawner->unk4, FIREBALL_SPAWN_RATE) == 0) {
+    struct Task *t =
+      TaskCreate(CODE(Task_FireballUpdateRise), sizeof(struct Fireball), 0x2000, 0, CODE(TaskDestructor_EntityShared));
+    struct Fireball *fireball = TASK_DATA(t);
+    struct Sprite *s = &fireball->s;
+    fireball->base.regionX = spawner->regionX;
+    fireball->base.regionY = spawner->regionY;
+    fireball->base.me = spawner->me;
+    fireball->base.meX = spawner->meX;
+    fireball->qSpeedY = -0x600;
+    fireball->worldX = worldX;
+    fireball->worldY = worldY + 24;
+    fireball->startY = fireball->worldY;
+
+    s->x = TO_WORLD_POS(me->x, spawner->regionX);
+    s->y = TO_WORLD_POS(me->y, spawner->regionY);
+
+    SET_MAP_ENTITY_INITIALIZED(me);
+
+    s->graphics.dest = VramMalloc(TILES_FIREBALL);
+    s->oamFlags = SPRITE_OAM_ORDER(18);
+    s->graphics.size = 0;
+    s->graphics.anim = ANIM_FIREBALL;
+    s->variant = 0;
+    s->animCursor = 0;
+    s->qAnimDelay = 0;
+    s->prevVariant = 0xFF;
+    s->animSpeed = SPRITE_ANIM_SPEED_1;
+    s->palId = 0;
+    s->hitboxes[0].index = -1;
+    s->frameFlags = SPRITE_PRIORITY(2);
+
+    UpdateSpriteAnimation(s);
   }
 }
 
-// Task_FireballUpdateRise, then Task_FireballExtinguish; the left half, drawn again mirrored for the right
-static int flame_run(ActTask *t) {
-  Flame *f = (Flame *)t->data;
-  Sprite *s = &f->o.sprite;
-  Player *p = &act.player;
-  f->v = (int16_t)(f->v + GRAVITY);
-  f->y = (int16_t)(f->y + enemy_i(f->v));
-  if (off_display(f->x, f->y0) && off_cam(f->x, f->y)) { f->home->live = NULL; return 0; }   // SET_MAP_ENTITY_NOT_INITIALIZED
-  // Coll_Player_Entity_Intersection: his body, while he is alive
-  const Hitbox *box = object_box(s, 0);
-  if (!p->dead && box) {
-    Hitbox body = collide_body(p);
-    if (collide_overlap(f->x, f->y, box, (int)__builtin_floor(p->x), (int)__builtin_floor(p->y), &body)) world_damage(p);
+/** Task_FireballUpdateRise, 0x08070D24: the ball of fire rising, a quarter of a pixel a frame slower each frame,
+ *  hurting the player it touches, drawn twice, once mirrored, and bursting into sparks once it stops rising. */
+void Task_FireballUpdateRise(void) {
+  struct Fireball *fireball = TASK_DATA(gCurTask);
+  struct Sprite *s = &fireball->s;
+  struct MapEntity *me = fireball->base.me;
+
+  s->x = fireball->worldX - gStageCamera.x;
+  fireball->qSpeedY += 0x40;
+  fireball->worldY += fireball->qSpeedY >> 8;
+  s->y = fireball->worldY - gStageCamera.y;
+
+  if (IS_OUT_OF_DISPLAY_RANGE(fireball->worldX, fireball->startY) && IS_OUT_OF_CAM_RANGE(s->x, s->y)) {
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, fireball->base.meX);
+    TaskDestroy(gCurTask);
+    return;
   }
-  if (f->rising) {
-    if (f->v >= 0) {
-      sparks(f->x, (int16_t)(f->y - SPARK_UP));
-      sprite_start(s, VARIANT_FALL);
-      f->rising = 0;
+
+  if (!(gStagePlayer.moveState & MOVESTATE_DEAD)) {
+    if (Coll_Player_Entity_Intersection(s, fireball->worldX, fireball->worldY, &gStagePlayer)) {
+      Coll_DamagePlayer(&gStagePlayer);
     }
-  } else if (f->v >= GONE) return 0;   // without letting its entity spawn again
-  sprite_step(s);
-  object_draw(s, f->x, f->y);
-  uint32_t flags = s->frameFlags;
-  s->frameFlags |= SPRITE_X_FLIP;
-  object_draw(s, f->x, f->y);
-  s->frameFlags = flags;
-  return 1;
+  }
+
+  if (fireball->qSpeedY >= 0) {
+    CreateFireballSparks(fireball->worldX, fireball->worldY - 16);
+    s->prevVariant = 0xFF;
+    s->variant = 1;
+    gCurTask->main = CODE(Task_FireballExtinguish);
+  }
+
+  UpdateSpriteAnimation(s);
+  DisplaySprite(s);
+  s->frameFlags |= FIREBALL_X_FLIP;
+  DisplaySprite(s);
+  s->frameFlags &= ~FIREBALL_X_FLIP;
 }
 
-static void flame_new(Slot *slot) {
-  Flame *f = OBJECT_NEW(Flame);
-  if (!f) return;
-  f->home = slot;   // its block's slot stays NULL, so only its range test lets the entity spawn again
-  f->v = THROW;
-  f->x = (int16_t)slot->e.x;
-  f->y = (int16_t)(slot->e.y + BELOW);
-  f->y0 = f->y;
-  f->rising = 1;
-  object_sprite(&f->o.sprite, ANIM_FIREBALL, VARIANT_RISE, VARIANT_FALL, ORDER_FIREBALL, ENEMY_PRIORITY, 0, 0);
-  sprite_step(&f->o.sprite);
-  object_task(&f->o, flame_run, PRIORITY_OBJECTS);
-}
+/** CreateEntity_Fireball, 0x080710F0: the place's task for its entity on the map. */
+void CreateEntity_Fireball(struct MapEntity *me, u16 regionX, u16 regionY, u8 id) {
+  struct Task *t = TaskCreate(CODE(Task_Fireball), sizeof(struct FireballSpawner), 0x2000, 0, NULL);
+  struct FireballSpawner *spawner = TASK_DATA(t);
 
-// Task_Fireball
-static int spawner_run(ActTask *t) {
-  Object *o = (Object *)t->data;
-  const Entity *en = &o->slot->e;
-  if (off_display(en->x, en->y)) return 0;
-  if (act.tick % RATE == 0) flame_new(o->slot);
-  return 1;
-}
+  spawner->me = me;
+  spawner->unk4 = 0;
+  spawner->meX = me->x;
+  spawner->regionX = regionX;
+  spawner->regionY = regionY;
 
-// CreateEntity_Fireball
-ActTask *fireball_spawn(Slot *slot) {
-  Object *o = OBJECT_NEW(Object);
-  if (!o) return NULL;
-  o->slot = slot;
-  o->x = slot->e.x;
-  o->sprite.graphics.dest = HEAP_END;   // no sprite
-  return object_task(o, spawner_run, PRIORITY_OBJECTS);
+  SET_MAP_ENTITY_INITIALIZED(me);
 }

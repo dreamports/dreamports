@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "sonic-casino-paradise-act-2",
+  "recordingFile": "games/sonic-advance/proof/recordings/sonic-casino-paradise-act-2.json",
+  "recordingSha1": "ec42c2a9df0a5cc16f48a85858cf49d0240e75e3",
+  "commit": "59077923bce0133a684dfd83239760f97e3b09b0",
+  "base": "c8866116943765cda3cff0bb672361fa26e19970",
+  "sideBySide": true,
+  "video": "565f3fff21e19a5d64d4d46b6f8243492ef27887",
+  "measures": {
+    "from": 11580,
+    "to": 11879,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 0,
+    "same": 0,
+    "changed": {
+      "frame": 4906,
+      "why": "where the original first runs code main's proof doesn't count, at 0803D90C"
+    },
+    "newFrames": 300,
+    "base": "c8866116943765cda3cff0bb672361fa26e19970"
+  }
+}

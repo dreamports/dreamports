@@ -1,63 +1,184 @@
-// Pierrot, Casino Paradise's clown on a ball (enemy kind 10). Translated from the JavaScript version's engine/pierrot.js (the
-// original's pierrot.c). It rolls 0.625 px a frame between d0 x 8 and (d0 + d2) x 8 px right of its spawn point, following the
-// floor, and turns at either end. Its ball (the sprite's second hitbox) can't be broken: Sonic curled up bounces back off it,
-// moved back by his speed and turned round, and any other way it hurts him. The clown on top is defeated as any enemy is.
-//
-// The original takes 48 px off its height every frame (Q(0.1875) where a pixel count was meant). It follows the floor all the same,
-// as the floor test makes up the difference in its first frames. It leaves when its spawn point is out of the display range and
-// where it has rolled to is out of the camera's (the ROM's code; the decompilation's C tests where it has rolled to both times).
+// The Pierrot: a clown balanced on a ball that rolls to and fro along its stretch of ground, turning at each end. Its
+// ball hurts a player who runs into it, and throws a player who rolls into it back the way they came.
+#include "core.h"
+#include "sprite.h"
+#include "stage_init.h"
+#include "stage_objects.h"
+#include "task.h"
+#include "pierrot.h"
 
-#include "enemies.h"
+u32 Coll_Player_Enemy_Attack(struct Sprite *s, s16 x, s16 y);
+u32 Coll_DamagePlayer(struct StagePlayer *p);
+void TaskDestructor_EntityShared(struct Task *t);
+s32 EntitySensorCast(s32 pos, s32 other, s32 layer, s32 step, u8 *outRotation,
+                     s32 (*func)(s32 pos, s32 other, u32 layer, u8 *outRotation));
 
-enum {
-  ANIM_PIERROT = 418,
-  STEP = 160,         // 0.625 px, in 1/256 px
-  RAISE = 48,         // taken off its height every frame
-  SPRITE_BALL = 1,    // the hitbox of the ball
+// the player's body sprite
+extern struct PlayerSpriteInfo gUnknown_03005BE0;
+
+// its sprite and the tiles it takes
+#define ANIM_PIERROT 418
+#define TILES_PIERROT 36
+// its sprite drawn the other way round, as it rolls right
+#define SPRITE_FLIP_X 0x400
+// how far it rolls a frame, in 256ths of a pixel
+#define PIERROT_SPEED 0xA0
+// how far above its place on the ground its sprite is, in pixels
+#define PIERROT_ABOVE 48
+// a player's state: facing left, curled up, and beaten
+#define MOVESTATE_FACING_LEFT 0x1
+#define MOVESTATE_SPIN_ATTACK 0x4
+#define MOVESTATE_DEAD 0x80
+
+// a box's sides from where its sprite is
+#define BOX_LEFT(x, box) ((x) + (box).left)
+#define BOX_RIGHT(x, box) (BOX_LEFT(x, box) + ((box).right - (box).left))
+#define BOX_TOP(y, box) ((y) + (box).top)
+#define BOX_BOTTOM(y, box) (BOX_TOP(y, box) + ((box).bottom - (box).top))
+// whether two boxes touch: across, then down, each with either one first
+#define BOXES_TOUCH(x0, y0, b0, x1, y1, b1)                                                          \
+  (((BOX_LEFT(x0, b0) <= BOX_LEFT(x1, b1) && BOX_RIGHT(x0, b0) >= BOX_LEFT(x1, b1))                  \
+    || (BOX_LEFT(x0, b0) >= BOX_LEFT(x1, b1) && BOX_RIGHT(x1, b1) >= BOX_LEFT(x0, b0)))              \
+   && ((BOX_TOP(y0, b0) <= BOX_TOP(y1, b1) && BOX_BOTTOM(y0, b0) >= BOX_TOP(y1, b1))                 \
+       || (BOX_TOP(y0, b0) >= BOX_TOP(y1, b1) && BOX_BOTTOM(y1, b1) >= BOX_TOP(y0, b0))))
+
+/** The Pierrot's task: its entity, its sprite with its ball's box, how far it has rolled from its place, in 256ths
+ *  of a pixel, its speed, and how far the ground has moved it up or down. */
+struct Pierrot {
+  /* 0x00 */ struct SpriteBase base;
+  /* 0x0C */ struct Sprite s;
+  /* 0x3C */ struct Hitbox reserved;   // its ball's box, s.hitboxes[1]
+  /* 0x44 */ s32 rolled;
+  /* 0x48 */ s16 speed;
+  /* 0x4A */ s16 groundY;
 };
 
-typedef struct {
-  Object o;
-  int d0, d2, q, v, yoff;
-} Pierrot;
+/** CreateEntity_Pierrot, 0x0806D978: the Pierrot's task for its entity, rolling left, and its sprite where it is in
+ *  the stage. */
+void CreateEntity_Pierrot(struct MapEntity *me, u16 regionX, u16 regionY, u8 id) {
+  struct Task *t;
+  struct Pierrot *pierrot;
+  struct Sprite *s;
 
-static int pierrot_run(ActTask *t) {
-  Pierrot *r = (Pierrot *)t->data;
-  Sprite *s = &r->o.sprite;
-  Slot *slot = r->o.slot;
-  const Entity *e = &slot->e;
-  Player *p = &act.player;
-  r->q += r->v;
-  int x = s16(e->x + enemy_i(r->q)), y = s16(e->y + r->yoff - RAISE);
-  if (enemy_gone(e->x, e->y, x, y)) return 0;
-  if (!p->dead) {
-    const Hitbox *ball = object_box(s, SPRITE_BALL), *body = object_box(&p->sprite, 0);
-    if (ball && body && collide_overlap(x, y, ball, enemy_sonic_x(), enemy_sonic_y(), body)) {
-      if (p->curled) {
-        // back by his speed, the other way round
-        if (p->facing < 0) { p->x += __builtin_fabs(p->gsp); p->facing = 1; }
-        else { p->x -= __builtin_fabs(p->gsp); p->facing = -1; }
-        p->gsp = -p->gsp; p->xsp = -p->xsp;
-      } else world_damage(p);
-    }
-    if (enemy_attack(s, x, y)) { slot->gone = 1; return 0; }
-  }
-  r->yoff = s16(r->yoff + terrain_tile_floor(x, y, ENEMY_LAYER, 8));
-  if (enemy_i(r->q) <= r->d0 * ENEMY_TILE) { r->v = STEP; enemy_flip_x(s, 1); }
-  else if (enemy_i(r->q) >= (r->d0 + r->d2) * ENEMY_TILE) { r->v = -STEP; enemy_flip_x(s, 0); }
-  sprite_step(s);
-  object_draw(s, x, y);
-  return 1;
+  t = TaskCreate(CODE(Task_Pierrot), sizeof(struct Pierrot), 0x2000, 0, CODE(TaskDestructor_EntityShared));
+
+  pierrot = TASK_DATA(t);
+  s = &pierrot->s;
+
+  pierrot->base.regionX = regionX;
+  pierrot->base.regionY = regionY;
+  pierrot->base.me = me;
+  pierrot->base.meX = me->x;
+  pierrot->base.id = id;
+  pierrot->speed = -PIERROT_SPEED;
+  pierrot->rolled = 0;
+  pierrot->groundY = 0;
+
+  s->x = TO_WORLD_POS(me->x, regionX);
+  s->y = TO_WORLD_POS(me->y, regionY);
+
+  SET_MAP_ENTITY_INITIALIZED(me);
+  s->graphics.dest = VramMalloc(TILES_PIERROT);
+  s->oamFlags = SPRITE_OAM_ORDER(18);
+  s->graphics.size = 0;
+  s->graphics.anim = ANIM_PIERROT;
+  s->variant = 0;
+  s->animCursor = 0;
+  s->qAnimDelay = 0;
+  s->prevVariant = 0xFF;
+  s->animSpeed = SPRITE_ANIM_SPEED_1;
+  s->palId = 0;
+  s->hitboxes[0].index = -1;
+  s->frameFlags = SPRITE_PRIORITY(2);
+
+  UpdateSpriteAnimation(s);
 }
 
-ActTask *pierrot_spawn(Slot *slot) {
-  Pierrot *r = OBJECT_NEW(Pierrot);
-  if (!r) return NULL;
-  EnemyData d = enemy_data(&slot->e);
-  r->o.slot = slot;
-  r->o.x = slot->e.x;
-  r->d0 = d.d0; r->d2 = d.d2;
-  r->v = -STEP;
-  enemy_sprite(&r->o.sprite, ANIM_PIERROT, 0, 0, ENEMY_ORDER);
-  return object_task(&r->o, pierrot_run, PRIORITY_OBJECTS);
+/** Task_Pierrot, 0x0806DA88: the Pierrot rolling along its stretch, kept on the ground, and turning at either end.
+ *  While the player is alive, its ball hurts them when it touches their body, unless they're curled up, which throws
+ *  them back the way they came instead, and the player can beat it. It goes once its place and its sprite are both
+ *  off the screen, and when the player beats it. */
+void Task_Pierrot(void) {
+  struct Pierrot *pierrot = TASK_DATA(gCurTask);
+  struct Sprite *s = &pierrot->s;
+  struct MapEntity *me = pierrot->base.me;
+  s32 fromX, fromY;
+  s16 worldX, worldY;
+  u8 rotation[4];
+
+  worldX = TO_WORLD_POS(pierrot->base.meX, pierrot->base.regionX);
+  worldY = TO_WORLD_POS(me->y, pierrot->base.regionY);
+
+  fromX = worldX;
+  fromY = worldY;
+
+  pierrot->rolled += pierrot->speed;
+  worldX += pierrot->rolled >> 8;
+  worldY += pierrot->groundY;
+  worldY -= PIERROT_ABOVE;
+
+  s->x = worldX - gStageCamera.x;
+  s->y = worldY - gStageCamera.y;
+
+  if (IS_OUT_OF_DISPLAY_RANGE(fromX, fromY) && IS_OUT_OF_CAM_RANGE(s->x, s->y)) {
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, pierrot->base.meX);
+    TaskDestroy(gCurTask);
+    return;
+  }
+
+  if (!(gStagePlayer.moveState & MOVESTATE_DEAD)) {
+    if (s->hitboxes[1].index != -1) {
+      if (BOXES_TOUCH(worldX, worldY, s->hitboxes[1], gStagePlayer.x >> 8, gStagePlayer.y >> 8,
+                      gUnknown_03005BE0.s.hitboxes[0])) {
+        if (gStagePlayer.moveState & MOVESTATE_SPIN_ATTACK) {
+          if (gStagePlayer.moveState & MOVESTATE_FACING_LEFT) {
+            if (gStagePlayer.speedGroundX > 0) {
+              gStagePlayer.x += gStagePlayer.speedGroundX;
+            } else {
+              gStagePlayer.x -= gStagePlayer.speedGroundX;
+            }
+
+            gStagePlayer.moveState &= ~MOVESTATE_FACING_LEFT;
+          } else {
+            if (gStagePlayer.speedGroundX < 0) {
+              gStagePlayer.x += gStagePlayer.speedGroundX;
+            } else {
+              gStagePlayer.x -= gStagePlayer.speedGroundX;
+            }
+
+            gStagePlayer.moveState |= MOVESTATE_FACING_LEFT;
+          }
+
+          {
+            s32 speed = gStagePlayer.speedGroundX;
+            gStagePlayer.speedGroundX = -speed;
+          }
+          {
+            s32 speed = gStagePlayer.speedAirX;
+            gStagePlayer.speedAirX = -speed;
+          }
+        } else {
+          Coll_DamagePlayer(&gStagePlayer);
+        }
+      }
+    }
+
+    if (Coll_Player_Enemy_Attack(s, worldX, worldY)) {
+      TaskDestroy(gCurTask);
+      return;
+    }
+  }
+
+  pierrot->groundY += EntitySensorCast(worldY, worldX, 1, 8, rotation, CODE(GetTileHeightAndRotation));
+
+  if ((pierrot->rolled >> 8) <= (s8)me->d[0] * 8) {
+    pierrot->speed = PIERROT_SPEED;
+    s->frameFlags |= SPRITE_FLIP_X;
+  } else if ((pierrot->rolled >> 8) >= ((s8)me->d[0] + me->d[2]) * 8) {
+    pierrot->speed = -PIERROT_SPEED;
+    s->frameFlags &= ~SPRITE_FLIP_X;
+  }
+
+  UpdateSpriteAnimation(s);
+  DisplaySprite(s);
 }

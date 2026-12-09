@@ -1,195 +1,511 @@
-// Casino Paradise's lying (54) and standing (56) flippers. Translated from the JavaScript version's engine/flippers.js (the
-// original's flippers.c). The small blue flipper (73) is in flipper_blue.c.
-//
-// The lying flipper points right from its pivot, or left when d0 is 0. Coming down onto it, Sonic is held curled up on its slope,
-// half a pixel down for each pixel out from the pivot, rolling out at 0.3125 px a frame, with his controls taken; a jump press
-// flips him off, the faster the farther out he is, and rolling off its end lets him go at 1 px a frame. From below it holds him
-// under it. The standing flipper is solid; walking or rolling into it from below its pivot bats him back the way he came at 10 px
-// a frame. After a flip both play their flip for 8 frames, then rest; they do nothing to him meanwhile.
-//
-// Knuckles climbing into the lying flipper is not here: only Sonic is.
+// The flippers of Casino Paradise: a pinball flipper lying down, which holds a character rolling down it until they
+// press jump and are flung up, and one standing up, which kicks a character running into it sideways.
+#include "core.h"
+#include "stage_objects.h"
+#include "task.h"
+#include "flippers.h"
 
-#include "objects.h"
-#include "terrain.h"
+u32 Coll_Player_Entity_Intersection(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
+u32 sub_80096B0(struct Sprite *s, s16 x, s16 y, struct StagePlayer *p);
+void Player_TransitionCancelFlyingAndBoost(struct StagePlayer *p);
+void VramFree(void *addr);
+void Task_Flipper_Horizontal_2(void);
 
-enum { FLIPPER = 54, FLIPPER_STANDING = 56 };
-enum {
-  ANIM_FLIPPER = 478, ORDER_FLIPPER = 18, PRIORITY_FRONT = 2,
-  // the animation's variants: lying, flipping, standing, standing and flipping
-  VARIANT_LYING = 0, VARIANT_LYING_FLIP = 1, VARIANT_STANDING = 2, VARIANT_STANDING_FLIP = 3,
-  SE_BUMPER_A = 183,
-  BALL_OFFSET_Y = 9,            // Sonic's height from his centre to the ground curled up
-  FLIP_FRAMES = 8,
-  BAT = 10,                     // the standing flipper's speed
-  HOLD_BELOW = 17,              // the lying flipper holds his centre this far above its slope
-  CATCH_DEPTH = 19,             // he is only caught above this many px below its pivot
-  UNDER_DEPTH = 24,             // from below it holds him this far below its pivot
-  UNDER_SPEED = 10,             // in 1/256 px
-  STANDING_LEFT = 6, STANDING_RIGHT = 7,   // where the standing flipper looks for him either side
-  FLIP_SPEED = 0x7C0,           // the flip's speed up, less 1/16 px for each pixel out from the pivot, in 1/256 px
-  FLIP_OUT_STEP = 16, FLIP_SIDE = 32,
+/** The flipper's task: its entity, its sprite, a word it clears, the frames it has left raised, and a bit for each
+ *  character it holds. */
+struct Flipper {
+  /* 0x00 */ struct SpriteBase base;
+  /* 0x0C */ struct Sprite s;
+  /* 0x3C */ s32 unk3C;
+  /* 0x40 */ u8 raisedFrames;
+  /* 0x41 */ u8 heldPlayers;
 };
-static const double ROLL = 80 / 256.0;   // Q(0.3125)
 
-typedef struct {
-  Object o;
-  int left, holding, flipping, on;
-} Flipper;
+// the flippers' sprite, and its variants: lying down at rest and raised, standing up at rest and kicking
+#define ANIM_FLIPPER 478
+#define VARIANT_HORIZONTAL 0
+#define VARIANT_HORIZONTAL_RAISED 1
+#define VARIANT_VERTICAL 2
+#define VARIANT_VERTICAL_KICKING 3
+// the size of each one's sprite, in tiles
+#define TILES_FLIPPER_HORIZONTAL 24
+#define TILES_FLIPPER_VERTICAL 30
+// a sprite drawn the other way round
+#define SPRITE_FLAG_X_FLIP 0x400
+// how many frames a flipper stays raised
+#define RAISED_FRAMES 8
+// the sound of a flipper flinging or kicking
+#define SE_FLIPPER 183
+// what the solid check says of a player standing on it
+#define ON_TOP 0x8
+// a player's state: facing left, in the air, curled up, standing on an object, turning with its run, dead, and with
+// their buttons taken from them
+#define MOVESTATE_FACING_LEFT 0x1
+#define MOVESTATE_IN_AIR 0x2
+#define MOVESTATE_SPIN_ATTACK 0x4
+#define MOVESTATE_STOOD_ON_OBJ 0x8
+#define MOVESTATE_FLIP_WITH_MOVE_DIR 0x10
+#define MOVESTATE_DEAD 0x80
+#define MOVESTATE_100 0x100
+#define MOVESTATE_IGNORE_INPUT 0x200000
+// the poses of a character curled up, and of Knuckles gliding, climbing and falling from a wall
+#define CHARSTATE_SPINATTACK 5
+#define CHARSTATE_70 70
+#define CHARSTATE_71 71
+#define CHARSTATE_72 72
+#define CHARSTATE_73 73
+#define CHARSTATE_74 74
+#define CHARSTATE_75 75
+#define CHARACTER_KNUCKLES 2
+#define DPAD_RIGHT 0x10
+#define DPAD_LEFT 0x20
+// the buttons that jump and attack, as the player set them
+#define BUTTON_JUMP gUnknown_030060E0[0]
+#define BUTTON_ATTACK gUnknown_030060E0[1]
+// how fast a character held on the flipper slides along it, and leaves its end, in 256ths of a pixel a frame
+#define SLIDE_SPEED 0x50
+#define LEAVE_SPEED 0x100
+// how fast a flung character goes up at the least, and how fast a standing flipper kicks, in 256ths of a pixel
+#define FLING_SPEED (-0x7C0)
+#define KICK_SPEED 0xA00
 
-static int floor_of(double v) { return (int)__builtin_floor(v); }
-static int s16_of(int v) { return (int16_t)v; }
+/** The character's box as small as a ball's, 6 pixels wide and 9 high from its middle. */
+#define CURL_UP(p)            \
+  {                           \
+    PlayerSetHeight((p), 9);  \
+    (p)->unkE = 6;            \
+    (p)->unkF = 9;            \
+  }
 
-// Coll_Player_Entity_Intersection: his body's box against the flipper's first hitbox
-static int touches(const Flipper *f, int x, int y, const Player *p) {
-  const Hitbox *box = object_box(&f->o.sprite, 0);
-  Hitbox body = collide_body(p);
-  return !p->dead && box && collide_overlap(x, y, box, floor_of(p->x), floor_of(p->y), &body);
-}
+/** CreateEntity_Flipper, 0x0807B9A8: the task of a flipper lying down, for its entity, at rest, pointing left when
+ *  its entity's first number is 0. */
+void CreateEntity_Flipper(struct MapEntity *me, u16 regionX, u16 regionY, u8 id) {
+  struct Task *t = TaskCreate(CODE(Task_Flipper_Horizontal), sizeof(struct Flipper), 0x2000, 0,
+                              CODE(TaskDestructor_Flipper));
+  struct Flipper *flipper = TASK_DATA(t);
+  struct Sprite *s = &flipper->s;
 
-// Player_TransitionCancelFlyingAndBoost
-static void cancel(Player *p) { player_end_attack(p); p->pushing = 0; }
+  flipper->base.regionX = regionX;
+  flipper->base.regionY = regionY;
+  flipper->base.me = me;
+  flipper->base.meX = me->x;
+  flipper->base.id = id;
 
-// the buttons he holds don't count as presses: the pad's presses of this frame are dropped before his step reads them
-static void no_presses(void) { e.pressed &= (uint16_t)~(KEY_A | KEY_B); }
+  flipper->unk3C = 0;
+  flipper->raisedFrames = 0;
+  flipper->heldPlayers = 0;
 
-static void set_height(Player *p, int offsetY) { sensors_set_offset_y(p, offsetY); }
+  s->x = TO_WORLD_POS(me->x, regionX);
+  s->y = TO_WORLD_POS(me->y, regionY);
 
-// held: curled up on the slope, rolling out, his presses dropped
-static void hold(Flipper *f, Player *p, int top) {
-  p->y = top + 1 / 256.0; p->ysp = 0; p->xsp = f->left ? -ROLL : ROLL;
-  p->jumpPressed = 0; no_presses();
-  p->ignoreInput = 1;
-}
+  SET_MAP_ENTITY_INITIALIZED(me);
 
-// --- the lying flipper (Task_Flipper_Horizontal, and Task_Flipper_Horizontal_2 while flipping) ------------------------------------
-// It only updates its animation while flipping.
-static void lying_collide(Flipper *f, Player *p, int jumpPressed) {
-  const Entity *en = &f->o.slot->e;
-  int left = f->left;
-  // how far out from the pivot he is, and the height it holds him at there
-  int out = s16_of(left ? en->x - floor_of(p->x) : floor_of(p->x) - en->x);
-  int top = en->y + (out >> 1) - HOLD_BELOW;
-  if (touches(f, en->x, en->y, p)) {
-    if (p->ysp >= 0 && p->y < en->y + CATCH_DEPTH && p->air) {
-      if (jumpPressed && f->holding) {
-        f->holding = 0;
-        p->onObject = NULL; p->air = 1; p->jumped = 0; p->curled = 1; p->airLock = 0;
-        if (e.input & KEY_LEFT) p->facing = -1;
-        else if (e.input & KEY_RIGHT) p->facing = 1;
-        p->ysp = (-FLIP_SPEED - out * FLIP_OUT_STEP) / 256.0;
-        p->xsp = (left ? -out : out) * FLIP_SIDE / 256.0; p->gsp = p->xsp;
-        cancel(p);
-        p->state = PS_SPIN;
-        f->flipping = FLIP_FRAMES;
-        set_height(p, BALL_OFFSET_Y);
-        p->ignoreInput = 0; no_presses();
-        sprite_start(&f->o.sprite, VARIANT_LYING_FLIP);
-        play_song(SE_BUMPER_A);
-      } else if (p->y > top) {
-        // caught: his height changes after he is put on the slope, so he lands lower by it
-        hold(f, p, top);
-        f->holding = 1;
-        p->rotation = 0;
-        cancel(p);
-        p->curled = 1;
-        set_height(p, BALL_OFFSET_Y);
-        p->state = PS_SPIN;
-      } else if (f->holding) {
-        cancel(p);
-        p->air = 1; p->jumped = 0; p->curled = 1; p->airLock = 0;
-        p->state = PS_SPIN;
-        set_height(p, BALL_OFFSET_Y);
-        hold(f, p, top);
-      } else {
-        p->ignoreInput = 0; no_presses();
-      }
-    } else if (p->y <= en->y) p->air = 1;
-    else if (p->y < en->y + UNDER_DEPTH) { p->y = en->y + UNDER_DEPTH; p->ysp = UNDER_SPEED / 256.0; p->xsp = 0; p->gsp = 0; }
+  s->graphics.dest = VramMalloc(TILES_FLIPPER_HORIZONTAL);
+  s->oamFlags = SPRITE_OAM_ORDER(18);
+  s->graphics.size = 0;
+  s->graphics.anim = ANIM_FLIPPER;
+  s->variant = VARIANT_HORIZONTAL;
+  s->animCursor = 0;
+  s->qAnimDelay = 0;
+  s->prevVariant = 0xFF;
+  s->animSpeed = SPRITE_ANIM_SPEED_1;
+  s->palId = 0;
+  s->hitboxes[0].index = -1;
+
+  if ((s8)me->d[0] == 0) {
+    s->frameFlags = SPRITE_PRIORITY(2) | SPRITE_FLAG_X_FLIP;
   } else {
-    // off its end
-    if (f->holding) { p->ignoreInput = 0; no_presses(); p->xsp = left ? -1 : 1; }
-    f->holding = 0;
+    s->frameFlags = SPRITE_PRIORITY(2);
   }
+
+  UpdateSpriteAnimation(s);
 }
 
-static int lying_run(ActTask *t) {
-  Flipper *f = (Flipper *)t->data;
-  Sprite *s = &f->o.sprite;
-  const Entity *en = &f->o.slot->e;
-  if (f->flipping) {
-    if (off_cam(en->x, en->y)) return 0;
-    if (--f->flipping == 0) sprite_start(s, VARIANT_LYING);
-    sprite_step(s);
-    object_draw(s, en->x, en->y);
-    return 1;
+/** Task_Flipper_Horizontal, 0x0807BACC to 0x0807C762: a frame of the flipper lying down. Knuckles gliding or on a
+ *  wall stands on it as on a platform, and landing on it curls up facing its slope. Any other character coming down on
+ *  it, above its pivot, is held curled up on its slope, with their buttons taken, sliding down it; pressing jump
+ *  there flings them up and along, the harder the further they are from the pivot, and raises the flipper, with its
+ *  sound. One who leaves it rolls off its end. Below it, a character is pushed down out of it. Off the screen it lets
+ *  go of everyone and goes. */
+void Task_Flipper_Horizontal(void) {
+  struct Sprite *s;
+  s16 worldX;
+  s16 worldY;
+  s32 pxHalf;   // half of `px`, how far the slope rises there
+  struct MapEntity *me;
+  struct Flipper *flipper;
+  s16 px;       // how far along the flipper the character is from its pivot, in pixels
+  s32 i;
+
+  flipper = TASK_DATA(gCurTask);
+
+  s = &flipper->s;
+  me = flipper->base.me;
+  worldX = TO_WORLD_POS(flipper->base.meX, flipper->base.regionX);
+  worldY = TO_WORLD_POS(me->y, flipper->base.regionY);
+  s->x = worldX - gStageCamera.x;
+  s->y = worldY - gStageCamera.y;
+
+  i = 0;
+  do {
+    if (s->frameFlags & SPRITE_FLAG_X_FLIP) {
+      px = worldX - (PLAYER_AT(i).x >> 8);
+    } else {
+      px = (PLAYER_AT(i).x >> 8) - worldX;
+    }
+    pxHalf = (s32)(u16)(px >> 1);
+    if (Coll_Player_Entity_Intersection(s, worldX, worldY, &PLAYER_AT(i))) {
+      if ((PLAYER_AT(i).character == CHARACTER_KNUCKLES)
+          && (((s8)PLAYER_AT(i).unk40 == CHARSTATE_70) || ((s8)PLAYER_AT(i).unk40 == CHARSTATE_71)
+              || ((s8)PLAYER_AT(i).unk40 == CHARSTATE_72) || ((s8)PLAYER_AT(i).unk40 == CHARSTATE_73)
+              || ((s8)PLAYER_AT(i).unk40 == CHARSTATE_74) || ((s8)PLAYER_AT(i).unk40 == CHARSTATE_75))) {
+        // Knuckles gliding or on a wall: a platform, which curls him up once he lands on it
+        if ((s8)PLAYER_AT(i).unk40 != CHARSTATE_73) {
+          sub_80096B0(s, worldX, worldY, &PLAYER_AT(i));
+
+          if ((PLAYER_AT(i).moveState & MOVESTATE_STOOD_ON_OBJ) && (PLAYER_AT(i).unk28 == (u32)s)) {
+            Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+
+            PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+            PLAYER_AT(i).moveState &= ~MOVESTATE_STOOD_ON_OBJ;
+            PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+            PLAYER_AT(i).moveState |= MOVESTATE_IN_AIR;
+
+            if (s->frameFlags & SPRITE_FLAG_X_FLIP) {
+              PLAYER_AT(i).moveState |= MOVESTATE_FACING_LEFT;
+            } else {
+              PLAYER_AT(i).moveState &= ~MOVESTATE_FACING_LEFT;
+            }
+          }
+        }
+      } else {
+        if (((PLAYER_AT(i).speedAirY >= 0)
+             || ((PLAYER_AT(i).moveState & MOVESTATE_STOOD_ON_OBJ) && (PLAYER_AT(i).unk28 == (u32)s)))
+            && (PLAYER_AT(i).y < (worldY << 8) + (19 << 8)) && (PLAYER_AT(i).moveState & MOVESTATE_IN_AIR)) {
+          if ((gPressedKeys & BUTTON_JUMP) && ((flipper->heldPlayers >> i) & 1)) {
+            // flung: up, the faster the further from the pivot, and along the flipper the same way
+            flipper->heldPlayers &= ~(1 << i);
+            PLAYER_AT(i).moveState &= ~MOVESTATE_STOOD_ON_OBJ;
+            PLAYER_AT(i).moveState |= MOVESTATE_IN_AIR;
+            PLAYER_AT(i).moveState &= ~MOVESTATE_100;
+            PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+            PLAYER_AT(i).moveState &= ~MOVESTATE_FLIP_WITH_MOVE_DIR;
+            if (DPAD_LEFT & gInput) {
+              PLAYER_AT(i).moveState |= MOVESTATE_FACING_LEFT;
+            } else if (DPAD_RIGHT & gInput) {
+              PLAYER_AT(i).moveState &= ~MOVESTATE_FACING_LEFT;
+            }
+            PLAYER_AT(i).speedAirY = FLING_SPEED - (px * 16);
+            if (s->frameFlags & SPRITE_FLAG_X_FLIP) {
+              PLAYER_AT(i).speedAirX = -(px * 32);
+              PLAYER_AT(i).speedGroundX = -(px * 32);
+            } else {
+              PLAYER_AT(i).speedAirX = +(px * 32);
+              PLAYER_AT(i).speedGroundX = +(px * 32);
+            }
+
+            Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+            PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+            flipper->raisedFrames = RAISED_FRAMES;
+            flipper->unk3C = 0;
+            CURL_UP(&PLAYER_AT(i));
+            PLAYER_AT(i).moveState &= ~MOVESTATE_IGNORE_INPUT;
+            PLAYER_AT(i).unk38 |= (BUTTON_JUMP | BUTTON_ATTACK);
+            s->graphics.anim = ANIM_FLIPPER;
+            s->variant = VARIANT_HORIZONTAL_RAISED;
+            s->prevVariant = 0xFF;
+
+            m4aSongNumStart(SE_FLIPPER);
+            gCurTask->main = CODE(Task_Flipper_Horizontal_2);
+          } else {
+            if (s->frameFlags & SPRITE_FLAG_X_FLIP) {
+              if (PLAYER_AT(i).y > ((worldY + (s16)pxHalf - 17) << 8)) {
+                // into the slope: put on it, held, sliding down it
+                PLAYER_AT(i).y = ((worldY + (s16)pxHalf - 17) << 8) + 1;
+                PLAYER_AT(i).speedAirY = 0;
+                PLAYER_AT(i).speedAirX = -SLIDE_SPEED;
+                flipper->heldPlayers |= (1 << i);
+                PLAYER_AT(i).unk38 = 0;
+                PLAYER_AT(i).unk3A = 0;
+                PLAYER_AT(i).unk14 = 0;
+                Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+                PLAYER_AT(i).moveState |= MOVESTATE_IGNORE_INPUT;
+                PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+                CURL_UP(&PLAYER_AT(i));
+                PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+              } else {
+                if ((flipper->heldPlayers >> i) & 1) {
+                  // held already: kept on the slope, sliding down it
+                  Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+                  PLAYER_AT(i).moveState |= MOVESTATE_IN_AIR;
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_100;
+                  PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_FLIP_WITH_MOVE_DIR;
+                  PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+                  CURL_UP(&PLAYER_AT(i));
+                  PLAYER_AT(i).y = ((worldY + (s16)pxHalf - 17) << 8) + 1;
+                  PLAYER_AT(i).speedAirY = 0;
+                  PLAYER_AT(i).speedAirX = -SLIDE_SPEED;
+                  PLAYER_AT(i).unk38 = 0;
+                  PLAYER_AT(i).unk3A = 0;
+                  PLAYER_AT(i).moveState |= MOVESTATE_IGNORE_INPUT;
+                } else {
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_IGNORE_INPUT;
+                  PLAYER_AT(i).unk38 |= (BUTTON_JUMP | BUTTON_ATTACK);
+                }
+              }
+            } else {
+              if (PLAYER_AT(i).y > ((worldY + (s16)pxHalf - 17) << 8)) {
+                PLAYER_AT(i).y = ((worldY + (s16)pxHalf - 17) << 8) + 1;
+                PLAYER_AT(i).speedAirY = 0;
+                PLAYER_AT(i).speedAirX = +SLIDE_SPEED;
+                flipper->heldPlayers |= (1 << i);
+                PLAYER_AT(i).unk38 = 0;
+                PLAYER_AT(i).unk3A = 0;
+                PLAYER_AT(i).unk14 = 0;
+                Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+                PLAYER_AT(i).moveState |= MOVESTATE_IGNORE_INPUT;
+                PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+                PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+                CURL_UP(&PLAYER_AT(i));
+              } else {
+                if ((flipper->heldPlayers >> i) & 1) {
+                  PLAYER_AT(i).moveState |= MOVESTATE_IN_AIR;
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_100;
+                  PLAYER_AT(i).moveState |= MOVESTATE_SPIN_ATTACK;
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_FLIP_WITH_MOVE_DIR;
+                  Player_TransitionCancelFlyingAndBoost(&PLAYER_AT(i));
+                  PLAYER_AT(i).unk40 = CHARSTATE_SPINATTACK;
+                  CURL_UP(&PLAYER_AT(i));
+
+                  PLAYER_AT(i).y = (((worldY + (s16)pxHalf) - 17) << 8) + 1;
+                  PLAYER_AT(i).speedAirY = 0;
+                  PLAYER_AT(i).speedAirX = +SLIDE_SPEED;
+                  PLAYER_AT(i).unk38 = 0;
+                  PLAYER_AT(i).unk3A = 0;
+                  PLAYER_AT(i).moveState |= MOVESTATE_IGNORE_INPUT;
+                } else {
+                  PLAYER_AT(i).moveState &= ~MOVESTATE_IGNORE_INPUT;
+                  PLAYER_AT(i).unk38 |= (BUTTON_JUMP | BUTTON_ATTACK);
+                }
+              }
+            }
+          }
+        } else {
+          // below it: above its pivot the character is in the air, and a little lower pushed down out of it
+          if (PLAYER_AT(i).y <= (worldY << 8)) {
+            PLAYER_AT(i).moveState |= MOVESTATE_IN_AIR;
+          } else if (PLAYER_AT(i).y < (worldY << 8) + (24 << 8)) {
+            PLAYER_AT(i).y = (worldY << 8) + (24 << 8);
+            PLAYER_AT(i).speedAirY = 10;
+            PLAYER_AT(i).speedAirX = 0;
+            PLAYER_AT(i).speedGroundX = 0;
+          }
+        }
+      }
+    } else {
+      // off it: one it held is let go, rolling off its end
+      if ((flipper->heldPlayers >> i) & 1) {
+        PLAYER_AT(i).moveState &= ~MOVESTATE_IGNORE_INPUT;
+        PLAYER_AT(i).unk38 |= (BUTTON_JUMP | BUTTON_ATTACK);
+        if (s->frameFlags & SPRITE_FLAG_X_FLIP) {
+          PLAYER_AT(i).speedAirX = -LEAVE_SPEED;
+        } else {
+          PLAYER_AT(i).speedAirX = +LEAVE_SPEED;
+        }
+      }
+      flipper->heldPlayers &= ~(1 << i);
+    }
+  } while (++i < (s8)gUnknown_03005088);
+
+  if (IS_OUT_OF_CAM_RANGE(s->x, s->y)) {
+    s32 i = 0;
+    do {
+      if ((flipper->heldPlayers >> i) & 1) {
+        PLAYER_AT(i).moveState &= ~MOVESTATE_IGNORE_INPUT;
+        PLAYER_AT(i).unk38 |= (BUTTON_JUMP | BUTTON_ATTACK);
+      }
+    } while (++i < (s8)gUnknown_03005088);
+
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, flipper->base.meX);
+    TaskDestroy(gCurTask);
+    return;
   }
-  // a flip goes by the pad's own press
-  int jumpPressed = (e.pressed & KEY_A) != 0;
-  lying_collide(f, &act.player, jumpPressed);
-  if (off_cam(en->x, en->y)) {
-    if (f->holding) { act.player.ignoreInput = 0; no_presses(); }
-    return 0;
-  }
-  object_draw(s, en->x, en->y);
-  return 1;
+
+  DisplaySprite(s);
 }
 
-// --- the standing flipper (Task_Flipper_Vertical, and Task_Flipper_Vertical_2 while flipping) ------------------------------------
-// Its first frame, and with it its hitbox, comes with its first run's animation update, after its collision.
+/** CreateEntity_Flipper_Vertical, 0x0807C8FC: the task of a flipper standing up, for its entity, at rest. */
+void CreateEntity_Flipper_Vertical(struct MapEntity *me, u16 regionX, u16 regionY, u8 id) {
+  struct Task *t = TaskCreate(CODE(Task_Flipper_Vertical), sizeof(struct Flipper), 0x2000, 0,
+                              CODE(TaskDestructor_Flipper));
+  struct Flipper *flipper = TASK_DATA(t);
+  struct Sprite *s = &flipper->s;
 
-// it bats him toward `dir`, turning that way
-static void bat(Flipper *f, Player *p, int dir) {
-  Sprite *s = &f->o.sprite;
-  p->facing = dir;
-  p->xsp = BAT * dir; p->gsp = p->xsp;
-  if (dir < 0) s->frameFlags |= SPRITE_X_FLIP; else s->frameFlags &= ~(uint32_t)SPRITE_X_FLIP;
-  f->flipping = FLIP_FRAMES;
-  sprite_start(s, VARIANT_STANDING_FLIP);
-  play_song(SE_BUMPER_A);
+  flipper->base.regionX = regionX;
+  flipper->base.regionY = regionY;
+  flipper->base.me = me;
+  flipper->base.meX = me->x;
+  flipper->base.id = id;
+
+  flipper->unk3C = 0;
+  flipper->raisedFrames = 0;
+  flipper->heldPlayers = 0;
+
+  s->x = TO_WORLD_POS(me->x, regionX);
+  s->y = TO_WORLD_POS(me->y, regionY);
+
+  SET_MAP_ENTITY_INITIALIZED(me);
+
+  s->graphics.dest = VramMalloc(TILES_FLIPPER_VERTICAL);
+  s->oamFlags = SPRITE_OAM_ORDER(18);
+  s->graphics.size = 0;
+  s->graphics.anim = ANIM_FLIPPER;
+  s->variant = VARIANT_VERTICAL;
+  s->animCursor = 0;
+  s->qAnimDelay = 0;
+  s->prevVariant = 0xFF;
+  s->animSpeed = SPRITE_ANIM_SPEED_1;
+  s->palId = 0;
+  s->hitboxes[0].index = -1;
+  s->frameFlags = SPRITE_PRIORITY(2);
 }
 
-static int standing_run(ActTask *t) {
-  Flipper *f = (Flipper *)t->data;
-  Sprite *s = &f->o.sprite;
-  const Entity *en = &f->o.slot->e;
-  Player *p = &act.player;
-  if (f->flipping) {
-    if (off_cam(en->x, en->y)) return 0;
-    if (--f->flipping == 0) sprite_start(s, VARIANT_STANDING);
-    sprite_step(s);
-    object_draw(s, en->x, en->y);
-    return 1;
+/** Task_Flipper_Vertical, 0x0807CA04: a frame of the flipper standing up. A character alive in the air, or one
+ *  standing on it, meets it as a platform: standing on it while touching it, and off it once they leave its top. A
+ *  character on the ground below its top running into its side is kicked away from it at 10 pixels a frame, and it
+ *  kicks, turned their way, with its sound. Off the screen it goes. */
+void Task_Flipper_Vertical(void) {
+  struct Sprite *s;
+  s16 worldX, worldY;
+  struct MapEntity *me;
+  struct Flipper *flipper;
+  s32 i;
+
+  flipper = TASK_DATA(gCurTask);
+  s = &flipper->s;
+  me = flipper->base.me;
+
+  worldX = TO_WORLD_POS(flipper->base.meX, flipper->base.regionX);
+  worldY = TO_WORLD_POS(me->y, flipper->base.regionY);
+
+  s->x = worldX - gStageCamera.x;
+  s->y = worldY - gStageCamera.y;
+
+  i = 0;
+  do {
+    if (!(PLAYER_AT(i).moveState & MOVESTATE_DEAD)) {
+      if ((PLAYER_AT(i).moveState & MOVESTATE_IN_AIR) || ((flipper->heldPlayers >> i) & 1)) {
+        if (sub_80096B0(s, worldX, worldY, &PLAYER_AT(i)) & ON_TOP) {
+          flipper->heldPlayers |= (1 << i);
+
+          if (!Coll_Player_Entity_Intersection(s, worldX, worldY, &PLAYER_AT(i))) {
+            if ((PLAYER_AT(i).moveState & MOVESTATE_STOOD_ON_OBJ) && PLAYER_AT(i).unk28 == (u32)s) {
+              PLAYER_AT(i).moveState &= ~MOVESTATE_STOOD_ON_OBJ;
+              continue;
+            }
+          }
+        } else {
+          if ((flipper->heldPlayers >> i) & 1) {
+            flipper->heldPlayers &= ~(1 << i);
+            PLAYER_AT(i).moveState &= ~MOVESTATE_STOOD_ON_OBJ;
+          }
+        }
+      } else {
+        if ((worldY << 8) < PLAYER_AT(i).y) {
+          if ((worldX << 8) > PLAYER_AT(i).x) {
+            // from the left: kicked left
+            if (Coll_Player_Entity_Intersection(s, worldX - 6, worldY, &PLAYER_AT(i))) {
+              PLAYER_AT(i).moveState |= MOVESTATE_FACING_LEFT;
+              PLAYER_AT(i).speedAirX = -KICK_SPEED;
+              PLAYER_AT(i).speedGroundX = -KICK_SPEED;
+
+              s->frameFlags |= SPRITE_FLAG_X_FLIP;
+
+              flipper->raisedFrames = RAISED_FRAMES;
+
+              s->graphics.anim = ANIM_FLIPPER;
+              s->variant = VARIANT_VERTICAL_KICKING;
+              s->prevVariant = 0xFF;
+              m4aSongNumStart(SE_FLIPPER);
+
+              gCurTask->main = CODE(Task_Flipper_Vertical_2);
+            }
+          } else {
+            // from the right: kicked right
+            if (Coll_Player_Entity_Intersection(s, worldX + 7, worldY, &PLAYER_AT(i))) {
+              PLAYER_AT(i).moveState &= ~MOVESTATE_FACING_LEFT;
+              PLAYER_AT(i).speedAirX = +KICK_SPEED;
+              PLAYER_AT(i).speedGroundX = +KICK_SPEED;
+
+              s->frameFlags &= ~SPRITE_FLAG_X_FLIP;
+
+              flipper->raisedFrames = RAISED_FRAMES;
+
+              s->graphics.anim = ANIM_FLIPPER;
+              s->variant = VARIANT_VERTICAL_KICKING;
+              s->prevVariant = 0xFF;
+              m4aSongNumStart(SE_FLIPPER);
+
+              gCurTask->main = CODE(Task_Flipper_Vertical_2);
+            }
+          }
+        }
+      }
+    } else {
+      if ((flipper->heldPlayers >> i) & 1) {
+        flipper->heldPlayers &= ~(1 << i);
+        PLAYER_AT(i).moveState &= ~MOVESTATE_STOOD_ON_OBJ;
+      }
+    }
+  } while (++i < (s8)gUnknown_03005088);
+
+  if (IS_OUT_OF_CAM_RANGE(s->x, s->y)) {
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, flipper->base.meX);
+    TaskDestroy(gCurTask);
+    return;
   }
-  if (p->dead) {
-    if (f->on) { f->on = 0; p->onObject = NULL; }
-  } else if (p->air || f->on) {
-    if (collide_platform(&f->o, en->x, en->y, object_box(s, 0), p) & COLLIDE_LANDED) {
-      f->on = 1;
-      // on its top but not touching its box: he slips off
-      if (!touches(f, en->x, en->y, p) && p->onObject == &f->o) p->onObject = NULL;
-    } else if (f->on) { f->on = 0; p->onObject = NULL; }
-  } else if (en->y < p->y) {
-    if (en->x > p->x) { if (touches(f, en->x - STANDING_LEFT, en->y, p)) bat(f, p, -1); }
-    else if (touches(f, en->x + STANDING_RIGHT, en->y, p)) bat(f, p, 1);
-  }
-  if (off_cam(en->x, en->y)) return 0;
-  sprite_step(s);
-  object_draw(s, en->x, en->y);
-  return 1;
+
+  UpdateSpriteAnimation(s);
+  DisplaySprite(s);
 }
 
-ActTask *flipper_spawn(Slot *slot) {
-  Flipper *f = OBJECT_NEW(Flipper);
-  if (!f) return NULL;
-  const Entity *en = &slot->e;
-  f->o.slot = slot;
-  f->o.x = en->x;
-  if (en->kind == FLIPPER) {
-    f->left = en->d[0] == 0;
-    object_sprite(&f->o.sprite, ANIM_FLIPPER, VARIANT_LYING, VARIANT_LYING_FLIP, ORDER_FLIPPER, PRIORITY_FRONT, f->left, 0);
-    sprite_step(&f->o.sprite);
-    return object_task(&f->o, lying_run, PRIORITY_OBJECTS);
+/** Task_Flipper_Vertical_2, 0x0807CDB8: a frame of the standing flipper kicking, for 8 frames, then at rest again.
+ *  Off the screen it goes. */
+void Task_Flipper_Vertical_2(void) {
+  struct Flipper *flipper = TASK_DATA(gCurTask);
+  struct Sprite *s = &flipper->s;
+  struct MapEntity *me = flipper->base.me;
+  s16 worldX, worldY;
+
+  worldX = TO_WORLD_POS(flipper->base.meX, flipper->base.regionX);
+  worldY = TO_WORLD_POS(me->y, flipper->base.regionY);
+
+  s->x = worldX - gStageCamera.x;
+  s->y = worldY - gStageCamera.y;
+
+  if (IS_OUT_OF_CAM_RANGE(s->x, s->y)) {
+    SET_MAP_ENTITY_NOT_INITIALIZED(me, flipper->base.meX);
+    TaskDestroy(gCurTask);
+    return;
   }
-  object_sprite(&f->o.sprite, ANIM_FLIPPER, VARIANT_STANDING, VARIANT_STANDING_FLIP, ORDER_FLIPPER, PRIORITY_FRONT, 0, 0);
-  return object_task(&f->o, standing_run, PRIORITY_OBJECTS);
+
+  flipper->raisedFrames--;
+
+  if (flipper->raisedFrames == 0) {
+    s->graphics.anim = ANIM_FLIPPER;
+    s->variant = VARIANT_VERTICAL;
+    s->prevVariant = 0xFF;
+
+    gCurTask->main = CODE(Task_Flipper_Vertical);
+  }
+
+  UpdateSpriteAnimation(s);
+  DisplaySprite(s);
+}
+
+/** TaskDestructor_Flipper, 0x0807CE84: a flipper gone, its tiles given back. */
+void TaskDestructor_Flipper(struct Task *t) {
+  struct Flipper *flipper = TASK_DATA(t);
+  VramFree(flipper->s.graphics.dest);
 }
