@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1886-casino-paradise-last-five",
+  "commit": "a41323384350b205fbb506bd3826cf7ebb26d6d7",
+  "made": "2026-12-09T04:48:01.105Z",
+  "about": "Rules out one more way of the carousel's idle task from the cartridge alone, and notes why the carousel and the bumper still have no proof."
+}
