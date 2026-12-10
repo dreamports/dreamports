@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-6",
+  "commit": "d05d64a34a6b0e991d82069b2db0fc6ce93bab79",
+  "made": "2026-12-10T16:48:50.019Z",
+  "about": "Yukimaru's snowball thrown up is now in C, proven by the same bytes: a snowball that arcs up, slowing by gravity, hurting whoever it touches. No frame changed, as the act is not reached in C yet."
+}
