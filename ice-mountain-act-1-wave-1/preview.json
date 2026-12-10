@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-zone-act-1",
+  "commit": "8c5ea43ac9eaadee0f50e28836a3944c9c436d80",
+  "made": "2026-12-10T00:50:36.015Z",
+  "about": "Four more functions are proven by the same bytes: the breakable wall's create and clean-up, Ice Mountain act 2's own start, and a small air bubble's clean-up. No frame changed, as the act is not reached in C yet."
+}
