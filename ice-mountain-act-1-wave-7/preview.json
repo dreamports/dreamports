@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-7",
+  "commit": "d065503fef41c86bfbf3b4c478c2caa43bb0013d",
+  "made": "2026-12-10T17:30:20.555Z",
+  "about": "Yukimaru on the ground is now in C, proven by the same memory on every path: walking to and fro along its stretch and throwing snowballs up at the player over it. No frame changed, as the act is not reached in C yet."
+}
