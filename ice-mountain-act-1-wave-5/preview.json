@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-5",
+  "commit": "04efde4aee97a84714415dfd97b151cae84375b8",
+  "made": "2026-12-10T16:14:47.483Z",
+  "about": "Four more functions of Ice Mountain Zone act 1 are now in C: the drowning countdown's numbers and the air bubbles that rise from a player underwater, proven by the same bytes or the same memory, every path taken. No frame changed, as the act is not reached in C yet."
+}
