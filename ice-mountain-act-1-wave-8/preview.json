@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-8",
+  "commit": "86387fea948d55c9f20e1706ccd96c64f477e0f3",
+  "made": "2026-12-10T18:29:54.434Z",
+  "about": "Pen's snowball and the pieces it breaks into are now in C, proven by the same bytes or the same memory on every path: a snowball sliding along the floor and its two pieces thrown up when it breaks. No frame changed, as the act is not reached in C yet."
+}
