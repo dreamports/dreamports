@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-10",
+  "commit": "bdb8ece7573f68d43ce12a74323578c1179d9ad1",
+  "made": "2026-12-10T21:16:44.477Z",
+  "about": "Drisame's ice block is now in C: whole until the fish breaks out, then its pieces flying apart, proven by the same bytes or the same memory on every path. No frame changed, as the act is not reached in C yet."
+}
