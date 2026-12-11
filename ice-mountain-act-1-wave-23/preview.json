@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-23",
+  "commit": "4717056f44346e28458e34b1d6f24c4a2c48da39",
+  "made": "2026-12-11T11:36:21.474Z",
+  "about": "Drisame waiting and Pen's snowball are written in C: the fish waiting in its block until the player comes near, and the snowball gathering speed on slopes until it lands hard or reaches a steep slope. No frame changed, as the act is not reached in C yet."
+}
