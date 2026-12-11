@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-14",
+  "commit": "f63bdb7426fe20103456c5c9504337d6fc9dec90",
+  "made": "2026-12-11T02:28:10.359Z",
+  "about": "Ice Mountain's air bubbles are in C, proven by the same bytes: the maker fizzing on the ground, its stream of small bubbles and the big bubble it lets out now and then. No frame changed, as the act is not reached in C yet."
+}
