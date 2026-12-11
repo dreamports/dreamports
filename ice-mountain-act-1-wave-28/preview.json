@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-28",
+  "commit": "420c271e03f9ae8f098f65c6789a093c492c9536",
+  "made": "2026-12-11T20:09:29.933Z",
+  "about": "Aims Drisame's dart and near tests in the original's order."
+}
