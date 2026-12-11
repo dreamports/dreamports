@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-19",
+  "commit": "1f68228cc30f9969941a1e8ce4ecaebf65005858",
+  "made": "2026-12-11T08:03:31.859Z",
+  "about": "The skating stone waiting is written in C: a player landing on it starts it sliding, and Knuckles climbing against it is held to it. No frame changed, as the act is not reached in C yet."
+}
