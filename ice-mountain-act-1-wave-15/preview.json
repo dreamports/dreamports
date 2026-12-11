@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-15",
+  "commit": "977550e8026409caef0b20fc639aad37cafc763f",
+  "made": "2026-12-11T03:38:06.305Z",
+  "about": "The big bubble is in C, proven by the same memory on every path: rising and swaying, and a player breathing from it from its 80th frame, then it stays where it is for 16 more frames. No frame changed, as the act is not reached in C yet."
+}
