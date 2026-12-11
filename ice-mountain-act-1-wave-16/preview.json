@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-16",
+  "commit": "d42692d2b83e4eb4d60d9e85cf19091e73b4c841",
+  "made": "2026-12-11T04:11:37.040Z",
+  "about": "An ice block's shards are in C, proven by the same bytes: four pieces spinning out and falling when the block breaks. No frame changed, as the act is not reached in C yet."
+}
