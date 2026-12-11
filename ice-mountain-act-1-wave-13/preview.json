@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-13",
+  "commit": "5ab625d17d82ba0412bf9b17777d72652d8ed203",
+  "made": "2026-12-11T01:56:52.586Z",
+  "about": "The skating stone is made and gone in C, proven by the same bytes: waiting where it was left, ice in Ice Mountain and stone elsewhere. No frame changed, as the act is not reached in C yet."
+}
