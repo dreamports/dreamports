@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-24",
+  "commit": "50b5c331ae29b96cdd929c7dc0da6d2ea2c0efb7",
+  "made": "2026-12-11T15:14:50.037Z",
+  "about": "Proves both breakable wall tasks by the same memory. Fixes the water flag clear and the ice block stood-on clear, which both cleared one flag too many. Brings the ice block, Drisame waiting and Pen snowball tasks closer to their original bytes."
+}
