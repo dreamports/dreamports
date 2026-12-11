@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-12",
+  "commit": "0e31b4c818c69846a0bc7a6efb3503974d1aa6ca",
+  "made": "2026-12-11T01:07:28.128Z",
+  "about": "Yukimaru on the wall is now in C, proven by the same bytes or the same memory on every path: climbing its wall and throwing across when the player is over it. No frame changed, as the act is not reached in C yet."
+}
