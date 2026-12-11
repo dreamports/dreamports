@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-22",
+  "commit": "5ff6d7679334e70ab2f76d1becae6ea7e14bd5d6",
+  "made": "2026-12-11T10:40:13.906Z",
+  "about": "The breakable wall is written in C: solid until a player touches it with their attack, when it breaks and its tiles fall away. No smile changed, no frame changed, as the act is not reached in C yet."
+}
