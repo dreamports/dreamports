@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-25",
+  "commit": "e7dc9b7db963e249eb508cf4da8f758803233350",
+  "made": "2026-12-11T16:05:36.325Z",
+  "about": "Matches the ice block task byte for byte. Fixes the skating stone riding flags for long player lists. Brings the water update and Pen snowball tasks closer to their original bytes, and writes the ice block pieces loops the way the original does."
+}
