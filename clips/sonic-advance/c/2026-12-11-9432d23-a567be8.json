@@ -1,0 +1,26 @@
+{
+  "clip": "dreamports",
+  "recording": "sonic-ice-mountain",
+  "recordingFile": "games/sonic-advance/proof/recordings/sonic-ice-mountain.json",
+  "recordingSha1": "a691644c8731a4672c0da574808ba6593b1053b3",
+  "commit": "9432d23d8c1e6a04eb9bd0f804c78eccce4b98a7",
+  "base": "337804a7bc69f58bfda4294cf1fc1113fe7d5157",
+  "sideBySide": true,
+  "video": "a567be8a7dbdb187f4c4d119c0ebf90d0ffb0fcc",
+  "measures": {
+    "from": 2195,
+    "to": 2494,
+    "frames": 300,
+    "seconds": 5.02,
+    "apart": 0,
+    "differing": 0,
+    "oneColour": 1,
+    "same": 5,
+    "changed": {
+      "frame": 2194,
+      "why": "where the original first runs code main's proof doesn't count, at 0803F6E0"
+    },
+    "newFrames": 300,
+    "base": "337804a7bc69f58bfda4294cf1fc1113fe7d5157"
+  }
+}

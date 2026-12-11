@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-27",
+  "commit": "9432d23d8c1e6a04eb9bd0f804c78eccce4b98a7",
+  "made": "2026-12-11T18:29:12.058Z",
+  "about": "Play the Ice Mountain menus in both, so the Dreamport matches the original through the character and course selects and into the act. Adds Ice Mountain act 1's own stage start."
+}
