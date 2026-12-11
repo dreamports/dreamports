@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-30",
+  "commit": "7453e996511c9428a01ce032c2f2e8571354a5b9",
+  "made": "2026-12-11T21:10:29.712Z",
+  "about": "Re-proves the four water palette and air bubble tasks by the same memory, restoring Ice Mountain act 1 to 68 proven functions."
+}
