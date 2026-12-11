@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-18",
+  "commit": "fc96b38b84d40695bb4322bdcd91a3a9f30d5e0a",
+  "made": "2026-12-11T07:20:52.500Z",
+  "about": "A skating stone's pieces are in C: its maker proven by the same memory on every path, and its pieces flying apart proven by the same bytes. No frame changed, as the act is not reached in C yet."
+}
