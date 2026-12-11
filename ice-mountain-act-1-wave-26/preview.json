@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-26",
+  "commit": "b914ff8155ed505d9739648f34969ef3385dfec5",
+  "made": "2026-12-11T16:52:54.341Z",
+  "about": "Matches the water update and the waiting skating stone byte for byte. Fixes the skating stone riding flags on the sliding stone. Brings Pen snowball and the ice block pieces closer to their original bytes."
+}
