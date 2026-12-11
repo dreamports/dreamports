@@ -1,0 +1,10 @@
+{
+  "game": "sonic-advance/c",
+  "title": "Sonic Advance Dreamport in C",
+  "author": "NahuelGenchi",
+  "repository": "dreamports/dreamports",
+  "branch": "feat/1888-ice-mountain-act-1-wave-20",
+  "commit": "2e671794a7e7b5d91a61af28bc18ad99733cb1e1",
+  "made": "2026-12-11T08:59:52.608Z",
+  "about": "The skating stone sliding is written in C: gathering speed downhill with its riders, leaping where the ground drops away, and breaking when it lands with no hops left or runs into a wall. No frame changed, as the act is not reached in C yet."
+}
